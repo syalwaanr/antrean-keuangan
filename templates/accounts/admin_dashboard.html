@@ -1,0 +1,422 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Dashboard Admin{% endblock %}
+
+{% block content %}
+<div class="admin-topline">
+  <div class="dashboard-heading admin-heading-main">
+    <div>
+      <div class="eyebrow">PANEL PENGELOLAAN & PELAYANAN</div>
+      <h1>Dashboard {{ request.user.get_role_display }}</h1>
+      <p class="muted">
+        Halo, {{ request.user.display_name }} Admin bisa mengelola sistem sekaligus melayani antrean dari dashboard ini.
+      </p>
+    </div>
+    <a class="btn primary admin-add-account" href="{% url 'account_create' %}">＋ Tambah Akun</a>
+  </div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <span>Menunggu</span>
+    <b data-live-total-waiting>{{ waiting_count }}</b>
+    <small>Hari ini</small>
+  </div>
+  <div class="stat-card">
+    <span>Sedang dipanggil</span>
+    <b>{{ called_count }}</b>
+    <small>Hari ini</small>
+  </div>
+  <div class="stat-card">
+    <span>Selesai</span>
+    <b>{{ done_count }}</b>
+    <small>Hari ini</small>
+  </div>
+</div>
+
+<section class="panel section-panel admin-service-panel">
+  <div class="panel-title admin-service-title">
+    <div>
+      <div class="eyebrow">AKSES PELAYANAN ADMIN</div>
+      <h2>Dashboard Panggilan Antrean</h2>
+      <p class="muted">Admin dapat bertugas di loket mana pun dengan memilih loket terlebih dahulu.</p>
+    </div>
+
+    <form method="get" class="admin-desk-picker">
+      <label for="admin-desk-select">Pilih loket</label>
+      <select id="admin-desk-select" name="desk" onchange="this.form.submit()">
+        {% for desk in desks %}
+          <option value="{{ desk.number }}" {% if desk.number == selected_desk.number %}selected{% endif %}>
+            {{ desk.name }}
+          </option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <div class="admin-operator-grid">
+    <section class="admin-current-card">
+      <div class="admin-current-head">
+        <div>
+          <span class="eyebrow">LOKET TERPILIH</span>
+          <h3>{{ selected_desk.name }}</h3>
+        </div>
+        <span class="status-text {{ selected_desk.status }}">{{ selected_desk.get_status_display }}</span>
+      </div>
+
+      {% if current_ticket %}
+        <div class="admin-active-ticket">
+          <span class="ticket-label">NOMOR SEDANG DIPANGGIL</span>
+          <div class="ticket-number">{{ current_ticket.ticket_number }}</div>
+          <h3>{{ current_ticket.visitor_name }}</h3>
+          <p class="muted">
+            {{ current_ticket.get_category_display }}
+            {% if current_ticket.nim %} · {{ current_ticket.nim }}{% endif %}
+          </p>
+          <span class="status-pill is-waiting">Dipanggil</span>
+
+          <div class="time-box">
+            <span>Mulai pelayanan tercatat</span>
+            <b>{{ current_ticket.service_started_at|date:'H:i:s' }} WITA</b>
+          </div>
+
+          <div class="finish-actions">
+            <form method="post" action="{% url 'finish_current' %}">
+              {% csrf_token %}
+              <input type="hidden" name="desk_no" value="{{ selected_desk.number }}">
+              <input type="hidden" name="next" value="1">
+              <button class="btn primary full" {% if selected_desk.status != 'buka' %}disabled{% endif %}>
+                Selesai &amp; Panggil Berikutnya
+              </button>
+            </form>
+
+            <form method="post" action="{% url 'finish_current' %}">
+              {% csrf_token %}
+              <input type="hidden" name="desk_no" value="{{ selected_desk.number }}">
+              <input type="hidden" name="next" value="0">
+              <button class="btn soft full">Selesai</button>
+            </form>
+          </div>
+
+          <div class="special-actions">
+            <form method="post" action="{% url 'recall_current' %}">
+              {% csrf_token %}
+              <input type="hidden" name="desk_no" value="{{ selected_desk.number }}">
+              <button class="link-button" {% if current_ticket.call_count >= 2 %}disabled{% endif %}>
+                Panggil ulang
+              </button>
+            </form>
+
+            {% if missed_ready %}
+              <form method="post" action="{% url 'mark_missed' %}">
+                {% csrf_token %}
+                <input type="hidden" name="desk_no" value="{{ selected_desk.number }}">
+                <button class="link-button danger-link">Tandai Terlewat</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+
+      {% else %}
+        <div class="admin-empty-current">
+          <div class="empty-icon">✓</div>
+          <h3>Belum ada antrean aktif</h3>
+          <p class="muted">Pilih Panggil Berikutnya untuk memulai pelayanan di {{ selected_desk.name }}.</p>
+
+          <form method="post" action="{% url 'call_next' %}">
+            {% csrf_token %}
+            <input type="hidden" name="desk_no" value="{{ selected_desk.number }}">
+            <button class="btn primary full" {% if selected_desk.status != 'buka' %}disabled{% endif %}>
+              Panggil Berikutnya
+            </button>
+          </form>
+
+          {% if selected_desk.status != 'buka' %}
+            <small class="muted">Ubah status loket menjadi Buka untuk memanggil antrean.</small>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="admin-desk-status-inline">
+        <form method="post" action="{% url 'desk_status' selected_desk.number %}">
+          {% csrf_token %}
+          <input type="hidden" name="return_desk" value="{{ selected_desk.number }}">
+          <label for="selected-desk-status">Status loket</label>
+          <select id="selected-desk-status" name="status">
+            <option value="buka" {% if selected_desk.status == 'buka' %}selected{% endif %}>Buka</option>
+            <option value="istirahat" {% if selected_desk.status == 'istirahat' %}selected{% endif %}>Istirahat</option>
+            <option value="tutup" {% if selected_desk.status == 'tutup' %}selected{% endif %}>Tutup</option>
+          </select>
+          <button class="btn soft tiny-btn">Ubah Status</button>
+        </form>
+      </div>
+    </section>
+
+    <aside class="admin-waiting-card">
+      <div class="panel-title">
+        <div>
+          <div class="eyebrow">ANTREAN MENUNGGU</div>
+          <h3>Daftar berikutnya</h3>
+          <small class="muted tiny">Diperbarui otomatis setiap 3 detik.</small>
+        </div>
+        <span class="count-badge" data-live-waiting-count>{{ waiting_count }}</span>
+      </div>
+
+      <div data-live-waiting-list data-live-url="{% url 'live_queue_data' %}">
+        {% for ticket in waiting_tickets %}
+          <div class="waiting-row">
+            <b class="waiting-number">{{ ticket.ticket_number }}</b>
+            <div>
+              <b>{{ ticket.visitor_name }}</b>
+              <small>{{ ticket.registered_at|date:'H:i:s' }} · {{ ticket.get_category_display }}</small>
+            </div>
+          </div>
+        {% empty %}
+          <div class="empty-state">Belum ada antrean yang menunggu.</div>
+        {% endfor %}
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="admin-grid">
+  <section class="panel">
+    <div class="panel-title">
+      <div>
+        <div class="eyebrow">KONTROL LAYANAN</div>
+        <h2>Pendaftaran mahasiswa</h2>
+      </div>
+      <span class="status-pill {% if control.mode == 'open' or control.mode == 'auto' %}is-open{% else %}is-closed{% endif %}">
+        {{ control.get_mode_display }}
+      </span>
+    </div>
+
+    <p class="muted">
+      Mode otomatis mengikuti jam kerja. Admin dapat membuka atau menutup pendaftaran secara manual untuk kebutuhan khusus.
+    </p>
+
+    <form method="post" action="{% url 'registration_mode' %}" class="mode-buttons">
+      {% csrf_token %}
+      <button name="mode" value="auto" class="btn soft">Jadwal Otomatis</button>
+      <button name="mode" value="open" class="btn primary">Buka Sekarang</button>
+      <button name="mode" value="closed" class="btn danger">Tutup Sekarang</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="eyebrow">PINTASAN</div>
+    <h2>Display TV</h2>
+    <p class="muted">Buka tampilan layar besar untuk ruang tunggu.</p>
+    <a class="btn soft" href="{% url 'display' %}" target="_blank">Buka Display TV ↗</a>
+    <a class="btn text-btn" href="{% url 'export_csv' %}">Unduh laporan CSV ↓</a>
+  </section>
+</div>
+
+<section class="panel section-panel">
+  <div class="panel-title">
+    <div>
+      <div class="eyebrow">OPERASIONAL</div>
+      <h2>Status empat loket</h2>
+    </div>
+    <span class="muted tiny">Admin dapat mengatur semua loket</span>
+  </div>
+
+  <div class="desk-grid admin-desk-grid">
+    {% for desk in desks %}
+      <div class="desk-card desk-manage">
+        <div class="desk-avatar">{{ desk.number }}</div>
+        <div class="desk-card-main">
+          <b>{{ desk.name }}</b>
+          <span class="status-text {{ desk.status }}">{{ desk.get_status_display }}</span>
+
+          <form method="post" action="{% url 'desk_status' desk.number %}" class="desk-status-form">
+            {% csrf_token %}
+            <input type="hidden" name="return_desk" value="{{ selected_desk.number }}">
+            <select name="status">
+              <option value="buka" {% if desk.status == 'buka' %}selected{% endif %}>Buka</option>
+              <option value="istirahat" {% if desk.status == 'istirahat' %}selected{% endif %}>Istirahat</option>
+              <option value="tutup" {% if desk.status == 'tutup' %}selected{% endif %}>Tutup</option>
+            </select>
+            <button class="btn tiny-btn soft">Simpan</button>
+          </form>
+
+          <a class="small-link" href="?desk={{ desk.number }}">Pilih untuk melayani →</a>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel section-panel">
+  <div class="panel-title">
+    <div>
+      <div class="eyebrow">PENGGUNA SISTEM</div>
+      <h2>Manajemen akun</h2>
+    </div>
+    <a class="btn soft" href="{% url 'account_create' %}">Tambah akun</a>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Nama</th>
+          <th>Username</th>
+          <th>Peran</th>
+          <th>Penempatan</th>
+          <th>Status</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for person in users %}
+          <tr>
+            <td>
+              <div class="user-cell">
+                {% if person.profile_photo %}
+                  <img src="{{ person.profile_photo.url }}" alt="">
+                {% else %}
+                  <span class="mini-avatar">{{ person.display_name|first|upper }}</span>
+                {% endif %}
+                <b>{{ person.display_name }}</b>
+              </div>
+            </td>
+            <td>{{ person.username }}</td>
+            <td><span class="role-pill role-{{ person.role }}">{{ person.get_role_display }}</span></td>
+            <td>
+              {% if person.assigned_desk %}
+                Loket {{ person.assigned_desk }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td>
+              {% if person.is_active %}
+                <span class="status-text buka">Aktif</span>
+              {% else %}
+                <span class="status-text tutup">Nonaktif</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="table-actions">
+                {% if person.role != 'root' %}
+                  <a class="small-link" href="{% url 'account_edit' person.id %}">Edit</a>
+
+                  <form method="post" action="{% url 'account_toggle' person.id %}">
+                    {% csrf_token %}
+                    <button class="link-button">
+                      {% if person.is_active %}Nonaktifkan{% else %}Aktifkan{% endif %}
+                    </button>
+                  </form>
+
+                  {% if person.id != request.user.id %}
+                    <form method="post" action="{% url 'account_delete' person.id %}" onsubmit="return confirm('Hapus akun {{ person.username }}?')">
+                      {% csrf_token %}
+                      <button class="link-button danger-link">Hapus</button>
+                    </form>
+                  {% endif %}
+                {% else %}
+                  <span class="muted tiny">Dilindungi</span>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6">Belum ada akun.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel section-panel">
+  <div class="panel-title">
+    <div>
+      <div class="eyebrow">AKTIVITAS HARI INI</div>
+      <h2>Antrean terbaru</h2>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Nomor</th>
+          <th>Nama</th>
+          <th>Waktu daftar</th>
+          <th>Status</th>
+          <th>Loket</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in recent_tickets %}
+          <tr>
+            <td><b class="purple-text">{{ t.ticket_number }}</b></td>
+            <td>{{ t.visitor_name }}</td>
+            <td>{{ t.registered_at|date:'H:i:s' }}</td>
+            <td>{{ t.get_status_display }}</td>
+            <td>{{ t.assigned_desk|default:'—' }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="5">Belum ada pendaftaran hari ini.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel section-panel">
+  <div class="panel-title">
+    <div>
+      <div class="eyebrow">INFORMASI LAYAR</div>
+      <h2>Pengumuman Display TV</h2>
+    </div>
+  </div>
+
+  <form method="post" action="{% url 'announcement_manage' %}" class="announcement-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add">
+    <input name="title" placeholder="Judul pengumuman" maxlength="150" required>
+    <textarea name="body" placeholder="Isi pengumuman untuk ditampilkan di TV" rows="2" required></textarea>
+    <button class="btn primary">Tambah Pengumuman</button>
+  </form>
+
+  {% for item in announcements %}
+    <div class="announcement-row">
+      <div>
+        <b>{{ item.title }}</b>
+        <small>{{ item.body }}</small>
+      </div>
+
+      <span class="status-text {% if item.is_active %}buka{% else %}tutup{% endif %}">
+        {% if item.is_active %}Aktif{% else %}Nonaktif{% endif %}
+      </span>
+
+      <form method="post" action="{% url 'announcement_manage' %}">
+        {% csrf_token %}
+        <input type="hidden" name="announcement_id" value="{{ item.id }}">
+        <button class="link-button" name="action" value="toggle">
+          {% if item.is_active %}Nonaktifkan{% else %}Aktifkan{% endif %}
+        </button>
+      </form>
+
+      <form method="post" action="{% url 'announcement_manage' %}" onsubmit="return confirm('Hapus pengumuman ini?')">
+        {% csrf_token %}
+        <input type="hidden" name="announcement_id" value="{{ item.id }}">
+        <button class="link-button danger-link" name="action" value="delete">Hapus</button>
+      </form>
+    </div>
+  {% empty %}
+    <p class="muted tiny">Belum ada pengumuman.</p>
+  {% endfor %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/queue-live.js' %}"></script>
+{% endblock %}

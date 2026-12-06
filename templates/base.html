@@ -1,0 +1,35 @@
+{% load static %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Antrean Keuangan UMKT{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="{% url 'home' %}"><span><b>Antrean Keuangan</b><small>Pelayanan Keuangan Mahasiswa · UMKT</small></span></a>
+    <button class="menu-toggle" type="button" onclick="document.querySelector('.navlinks').classList.toggle('open')">☰</button>
+    <nav class="navlinks">
+      <a href="{% url 'home' %}">Beranda</a>
+      <a href="{% url 'register' %}">Daftar Antrean</a>
+      <a href="{% url 'ticket_lookup' %}">Cek Tiket</a>
+      <a href="{% url 'display' %}" target="_blank">Display TV</a>
+      {% if user.is_authenticated %}
+        {% if user.role == 'root' or user.role == 'admin' %}<a href="{% url 'admin_dashboard' %}">Dashboard</a>{% else %}<a href="{% url 'staff_dashboard' %}">Dashboard</a>{% endif %}
+        <a href="{% url 'profile' %}">Profil Saya</a>
+        <form method="post" action="{% url 'logout' %}" class="nav-logout">{% csrf_token %}<button class="link-button">Keluar</button></form>
+      {% else %}<a class="nav-login" href="{% url 'login' %}">Login Petugas</a>{% endif %}
+    </nav>
+  </div>
+</header>
+<main class="page-shell">
+  {% if messages %}<div class="messages">{% for message in messages %}<div class="message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer"><b>Antrean Keuangan UMKT</b><br><span>Pelayanan Keuangan Mahasiswa · Universitas Muhammadiyah Kalimantan Timur</span><br><small>Developed with care by <strong>Syalwanoor Novitania</strong> · © 2026 · All Rights Reserved</small></footer>
+<script src="{% static 'js/app.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body></html>
