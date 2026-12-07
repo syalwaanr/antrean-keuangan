@@ -3,6 +3,17 @@
 
 {% block title %}Dashboard Admin{% endblock %}
 
+{% block head %}
+<style>
+.admin-active-ticket .special-actions{display:flex!important;flex-direction:row!important;gap:12px;width:100%;margin-top:14px;align-items:stretch}
+.admin-active-ticket .special-actions form{display:flex!important;flex:1 1 0;min-width:0;width:50%;margin:0}
+.admin-active-ticket .special-actions .action-button{appearance:none;-webkit-appearance:none;display:flex!important;visibility:visible!important;align-items:center;justify-content:center;width:100%;min-width:0;min-height:48px;padding:11px 10px;border:1px solid #d7dfec;border-radius:11px;background:#eef3fb;color:#172b4d;font-size:12px;font-weight:850;line-height:1.3;text-align:center;white-space:normal;cursor:pointer}
+.admin-active-ticket .special-actions .skip-button{background:#fff1ef;border-color:#edc8c4;color:#a12d2d}
+.admin-active-ticket .special-actions .action-button:disabled{opacity:.65;cursor:not-allowed}
+@media(max-width:520px){.admin-active-ticket .special-actions{flex-direction:column!important}.admin-active-ticket .special-actions form{width:100%;flex-basis:auto}}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="admin-topline">
   <div class="dashboard-heading admin-heading-main">
@@ -13,7 +24,6 @@
         Halo, {{ request.user.display_name }} Admin bisa mengelola sistem sekaligus melayani antrean dari dashboard ini.
       </p>
     </div>
-    <a class="btn primary admin-add-account" href="{% url 'account_create' %}">＋ Tambah Akun</a>
   </div>
 </div>
 
@@ -34,6 +44,35 @@
     <small>Hari ini</small>
   </div>
 </div>
+
+<section class="panel section-panel">
+  <div class="panel-title">
+    <div>
+      <div class="eyebrow">REKAP SELURUH PETUGAS</div>
+      <h2>Produktivitas petugas hari ini</h2>
+      <p class="muted tiny">Admin/Root dapat melihat jumlah tiket selesai, terlewat, dan sedang dipanggil oleh setiap petugas.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Petugas</th><th>Loket</th><th>Total ditangani</th><th>Selesai hari ini</th><th>Terlewat</th><th>Sedang dipanggil</th></tr></thead>
+      <tbody>
+        {% for person in staff_recap %}
+        <tr>
+          <td><b>{{ person.display_name }}</b><small class="muted"> · {{ person.username }}</small></td>
+          <td>{% if person.assigned_desk %}Loket {{ person.assigned_desk }}{% else %}—{% endif %}</td>
+          <td><b>{{ person.total_today }}</b></td>
+          <td><b>{{ person.done_today }}</b></td>
+          <td>{{ person.missed_today }}</td>
+          <td>{{ person.active_today }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">Belum ada akun petugas aktif.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 
 <section class="panel section-panel admin-service-panel">
   <div class="panel-title admin-service-title">
@@ -99,22 +138,17 @@
             </form>
           </div>
 
-          <div class="special-actions">
-            <form method="post" action="{% url 'recall_current' %}">
+          <div class="special-actions" role="group" aria-label="Aksi tiket yang sedang dipanggil">
+            <form method="post" action="{% url 'recall_current' %}" data-recall-form data-last-called="{{ current_ticket.last_called_at|date:'c' }}">
               {% csrf_token %}
               <input type="hidden" name="desk_no" value="{{ selected_desk.number }}">
-              <button class="link-button" {% if current_ticket.call_count >= 2 %}disabled{% endif %}>
-                Panggil ulang
-              </button>
+              <button type="submit" class="action-button" data-recall-button>PANGGIL ULANG</button>
             </form>
-
-            {% if missed_ready %}
-              <form method="post" action="{% url 'mark_missed' %}">
-                {% csrf_token %}
-                <input type="hidden" name="desk_no" value="{{ selected_desk.number }}">
-                <button class="link-button danger-link">Tandai Terlewat</button>
-              </form>
-            {% endif %}
+            <form method="post" action="{% url 'mark_missed' %}" data-skip-form onsubmit="return confirm('Skip {{ current_ticket.ticket_number }}? Tiket akan kembali menunggu setelah tiga nomor berikutnya.');">
+              {% csrf_token %}
+              <input type="hidden" name="desk_no" value="{{ selected_desk.number }}">
+              <button type="submit" class="action-button skip-button" data-skip-button>SKIP ANTREAN · LEWATI 3 NOMOR</button>
+            </form>
           </div>
         </div>
 
@@ -206,9 +240,9 @@
 
   <section class="panel">
     <div class="eyebrow">PINTASAN</div>
-    <h2>Display TV</h2>
+    <h2>Informasi Antrean</h2>
     <p class="muted">Buka tampilan layar besar untuk ruang tunggu.</p>
-    <a class="btn soft" href="{% url 'display' %}" target="_blank">Buka Display TV ↗</a>
+    <a class="btn soft" href="{% url 'display' %}" target="_blank">Buka Informasi Antrean ↗</a>
     <a class="btn text-btn" href="{% url 'export_csv' %}">Unduh laporan CSV ↓</a>
   </section>
 </div>
@@ -374,15 +408,17 @@
   <div class="panel-title">
     <div>
       <div class="eyebrow">INFORMASI LAYAR</div>
-      <h2>Pengumuman Display TV</h2>
+      <h2>Pengumuman Informasi Antrean</h2>
     </div>
   </div>
 
-  <form method="post" action="{% url 'announcement_manage' %}" class="announcement-form">
+  <form method="post" enctype="multipart/form-data" action="{% url 'announcement_manage' %}" class="announcement-form">
     {% csrf_token %}
     <input type="hidden" name="action" value="add">
     <input name="title" placeholder="Judul pengumuman" maxlength="150" required>
-    <textarea name="body" placeholder="Isi pengumuman untuk ditampilkan di TV" rows="2" required></textarea>
+    <textarea name="body" placeholder="Isi pengumuman untuk ditampilkan di TV (opsional jika mengunggah PDF)" rows="2"></textarea>
+    <label for="announcement-pdf">Lampirkan PDF (opsional, maksimal 10 MB)</label>
+    <input id="announcement-pdf" type="file" name="pdf_file" accept="application/pdf,.pdf">
     <button class="btn primary">Tambah Pengumuman</button>
   </form>
 
@@ -390,7 +426,8 @@
     <div class="announcement-row">
       <div>
         <b>{{ item.title }}</b>
-        <small>{{ item.body }}</small>
+        {% if item.body %}<small>{{ item.body }}</small>{% endif %}
+        {% if item.pdf_file %}<small><a href="{{ item.pdf_file.url }}" target="_blank" rel="noopener">Lihat PDF pengumuman ↗</a></small>{% endif %}
       </div>
 
       <span class="status-text {% if item.is_active %}buka{% else %}tutup{% endif %}">
@@ -419,4 +456,35 @@
 
 {% block scripts %}
 <script src="{% static 'js/queue-live.js' %}"></script>
+<script>
+(() => {
+  function setupCooldown(formSelector, buttonSelector, readyText) {
+    const form = document.querySelector(formSelector);
+    if (!form) return;
+    const button = form.querySelector(buttonSelector);
+    if (!button) return;
+    const calledAtRaw = form.dataset.lastCalled;
+    const calledAt = calledAtRaw ? new Date(calledAtRaw).getTime() : NaN;
+    if (!Number.isFinite(calledAt)) {
+      button.disabled = false;
+      button.textContent = readyText;
+      return;
+    }
+    function update() {
+      const remaining = Math.max(0, 30000 - (Date.now() - calledAt));
+      if (remaining <= 0) {
+        button.disabled = false;
+        button.textContent = readyText;
+      } else {
+        button.disabled = true;
+        button.textContent = `${readyText} · 0:${String(Math.ceil(remaining / 1000)).padStart(2, '0')}`;
+      }
+    }
+    update();
+    window.setInterval(update, 500);
+  }
+  setupCooldown('[data-recall-form]', '[data-recall-button]', 'PANGGIL ULANG');
+  // Skip can be used immediately; only recall has a cooldown.
+})();
+</script>
 {% endblock %}

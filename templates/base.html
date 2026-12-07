@@ -16,9 +16,9 @@
       <a href="{% url 'home' %}">Beranda</a>
       <a href="{% url 'register' %}">Daftar Antrean</a>
       <a href="{% url 'ticket_lookup' %}">Cek Tiket</a>
-      <a href="{% url 'display' %}" target="_blank">Display TV</a>
+      <a href="{% url 'display' %}" target="_blank">Informasi Antrean</a>
       {% if user.is_authenticated %}
-        {% if user.role == 'root' or user.role == 'admin' %}<a href="{% url 'admin_dashboard' %}">Dashboard</a>{% else %}<a href="{% url 'staff_dashboard' %}">Dashboard</a>{% endif %}
+        {% if user.is_superuser or user.is_staff or user.role == 'root' or user.role == 'admin' %}<a href="{% url 'admin_dashboard' %}">Dashboard</a>{% else %}<a href="{% url 'staff_dashboard' %}">Dashboard</a>{% endif %}
         <a href="{% url 'profile' %}">Profil Saya</a>
         <form method="post" action="{% url 'logout' %}" class="nav-logout">{% csrf_token %}<button class="link-button">Keluar</button></form>
       {% else %}<a class="nav-login" href="{% url 'login' %}">Login Petugas</a>{% endif %}

@@ -1,21 +1,155 @@
-{% extends 'base.html' %}{% load static %}{% block title %}Dashboard Petugas{% endblock %}{% block content %}
-<div class="dashboard-heading"><div><div class="eyebrow">AREA PELAYANAN</div><h1>{{ desk.name }}</h1><p class="muted">Halo, {{ request.user.display_name }}. Kelola antrean dari loket ini.</p></div><div class="desk-status-control"><span class="status-text {{ desk.status }}">{{ desk.get_status_display }}</span><form method="post" action="{% url 'desk_status' desk.number %}">{% csrf_token %}<select name="status"><option value="buka" {% if desk.status == 'buka' %}selected{% endif %}>Buka</option><option value="istirahat" {% if desk.status == 'istirahat' %}selected{% endif %}>Istirahat</option><option value="tutup" {% if desk.status == 'tutup' %}selected{% endif %}>Tutup</option></select><button class="btn soft tiny-btn">Ubah Status</button></form></div></div>
+{% extends 'base.html' %}{% load static %}
+{% block title %}Dashboard Petugas{% endblock %}
+{% block head %}
+<style>
+.history-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:16px}
+.history-panel{min-width:0;padding:16px}
+.history-list{display:grid;gap:0;max-height:360px;overflow:auto}
+.history-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.history-detail{display:grid;gap:3px;min-width:0;flex:1}
+.history-detail b{font-size:12px}
+.history-detail small{font-size:10px;color:var(--muted)}
+.history-status{font-size:10px;font-weight:800;white-space:nowrap;padding:5px 8px;border-radius:20px}
+.done-label{background:#e8f5ee;color:#26734d}
+.missed-label{background:#fff1e8;color:#a45120}
+@media(max-width:760px){.history-grid{grid-template-columns:1fr}.history-row{gap:7px}.history-status{font-size:9px}}
+
+.staff-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0}
+.staff-summary-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:5px;min-width:0}
+.staff-summary-card span{font-size:12px;font-weight:750;color:var(--muted)}
+.staff-summary-card strong{font-size:30px;line-height:1.15;color:var(--navy,#172b4d)}
+.staff-summary-card small{font-size:11px;color:var(--muted)}
+@media(max-width:760px){.staff-summary-grid{grid-template-columns:1fr}.staff-summary-card{padding:13px}}
+
+/* Kedua aksi harus selalu terlihat dan berdampingan di halaman petugas. */
+.special-actions{display:flex!important;visibility:visible!important;flex-direction:row!important;align-items:stretch;gap:12px;margin-top:16px;width:100%;}
+.special-actions form{display:flex!important;visibility:visible!important;flex:1 1 0;min-width:0;width:50%;margin:0;}
+.special-actions button.action-button{appearance:none;-webkit-appearance:none;display:flex!important;visibility:visible!important;align-items:center;justify-content:center;flex:1;width:100%;min-width:0;min-height:48px;padding:12px 14px;border:1px solid #d7dfec;border-radius:12px;background:#eef3fb;color:#172b4d;font-size:13px;font-weight:850;line-height:1.3;text-align:center;cursor:pointer;white-space:normal;opacity:1;}
+.special-actions button.skip-button{background:#fff1ef;border-color:#edc8c4;color:#a12d2d;}
+.special-actions button.action-button:disabled{opacity:.72;cursor:not-allowed;}
+@media(max-width:520px){.special-actions{flex-direction:column!important}.special-actions form{width:100%;flex-basis:auto}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="dashboard-heading"><div><div class="eyebrow">AREA PELAYANAN</div><h1>{{ desk.name }}</h1><p class="muted">Halo, {{ request.user.display_name }}. Kelola antrean dari loket ini.</p><p class="muted tiny">Jadwal pendaftaran: Senin–Jumat 08.00–11.00 dan 13.30–15.30 WITA.</p></div><div class="desk-status-control"><span class="status-text {{ desk.status }}">{{ desk.get_status_display }}</span><form method="post" action="{% url 'desk_status' desk.number %}">{% csrf_token %}<select name="status"><option value="buka" {% if desk.status == 'buka' %}selected{% endif %}>Buka</option><option value="istirahat" {% if desk.status == 'istirahat' %}selected{% endif %}>Istirahat</option><option value="tutup" {% if desk.status == 'tutup' %}selected{% endif %}>Tutup</option></select><button class="btn soft tiny-btn">Ubah Status</button></form></div></div>
 <section class="panel staff-display-setting">
-  <div><b>Tampilkan nama petugas kepada mahasiswa</b><p class="muted tiny">{% if request.user.show_name_on_display %}Nama kamu sedang ditampilkan di website mahasiswa dan Display TV.{% else %}Nama kamu disembunyikan. Mahasiswa hanya melihat nama loket.{% endif %}</p></div>
+  <div><b>Tampilkan nama petugas kepada mahasiswa</b><p class="muted tiny">{% if request.user.show_name_on_display %}Nama kamu sedang ditampilkan di website mahasiswa dan Informasi Antrean.{% else %}Nama kamu disembunyikan. Mahasiswa hanya melihat nama loket.{% endif %}</p></div>
   <form method="post" action="{% url 'toggle_display_name' %}">
     {% csrf_token %}
     <button class="toggle-pill {% if request.user.show_name_on_display %}is-on{% endif %}" type="submit">{% if request.user.show_name_on_display %}ON{% else %}OFF{% endif %}</button>
   </form>
 </section>
 {% if can_choose_desk %}<div class="desk-switch panel"><b>Mode lihat loket:</b>{% for d in all_desks %}<a class="chip {% if d.number == desk.number %}selected{% endif %}" href="?desk={{ d.number }}">{{ d.name }}</a>{% endfor %}</div>{% endif %}
+<section class="staff-summary-grid staff-summary-grid-four">
+  <div class="staff-summary-card">
+    <span>Total antrean kamu hari ini</span>
+    <strong>{{ personal_total_count }}</strong>
+    <small>Semua tiket yang pernah ditangani akunmu</small>
+  </div>
+  <div class="staff-summary-card">
+    <span>Selesai hari ini oleh kamu</span>
+    <strong>{{ completed_count }}</strong>
+    <small>Total tiket yang sudah kamu selesaikan</small>
+  </div>
+  <div class="staff-summary-card">
+    <span>Sedang kamu layani</span>
+    <strong>{{ personal_called_count }}</strong>
+    <small>Tiket yang sedang dipanggil oleh akunmu</small>
+  </div>
+  <div class="staff-summary-card">
+    <span>Antrean sedang menunggu</span>
+    <strong>{{ waiting_count }}</strong>
+    <small>Total antrean menunggu di semua loket</small>
+  </div>
+</section>
 <div class="staff-columns"><section class="panel current-panel"><div class="panel-title"><div><div class="eyebrow">ANTREAN SAAT INI</div><h2>Pelayanan loket</h2></div><span class="live-tag"><i></i> Hari ini</span></div>
 {% if current %}<div class="current-ticket"><div class="ticket-label">NOMOR SEDANG DIPANGGIL</div><div class="ticket-number">{{ current.ticket_number }}</div><h3>{{ current.visitor_name }}</h3><p class="muted">{{ current.get_category_display }}{% if current.nim %} · {{ current.nim }}{% endif %}</p><span class="status-pill is-waiting">Dipanggil</span><div class="time-box"><span>Mulai pelayanan tercatat</span><b>{{ current.service_started_at|date:'H:i:s' }} WITA</b></div>
 <div class="finish-actions"><form method="post" action="{% url 'finish_current' %}">{% csrf_token %}<input type="hidden" name="desk_no" value="{{ desk.number }}"><input type="hidden" name="next" value="1"><button class="btn primary full" {% if desk.status != 'buka' %}disabled{% endif %}>Selesai &amp; Panggil Berikutnya</button></form><form method="post" action="{% url 'finish_current' %}">{% csrf_token %}<input type="hidden" name="desk_no" value="{{ desk.number }}"><input type="hidden" name="next" value="0"><button class="btn soft full">Selesai</button></form></div>
-<div class="special-actions"><form method="post" action="{% url 'recall_current' %}">{% csrf_token %}<input type="hidden" name="desk_no" value="{{ desk.number }}"><button class="link-button" {% if current.call_count >= 2 %}disabled{% endif %}>Panggil ulang (setelah 2 menit)</button></form>{% if missed_ready %}<form method="post" action="{% url 'mark_missed' %}">{% csrf_token %}<input type="hidden" name="desk_no" value="{{ desk.number }}"><button class="link-button danger-link">Tandai Terlewat</button></form>{% endif %}</div>
+<div class="special-actions" role="group" aria-label="Aksi tiket yang sedang dipanggil">
+  <form method="post" action="{% url 'recall_current' %}" data-recall-form data-last-called="{{ current.last_called_at|date:'c' }}">
+    {% csrf_token %}<input type="hidden" name="desk_no" value="{{ desk.number }}">
+    <button type="submit" class="action-button" data-recall-button>PANGGIL ULANG</button>
+  </form>
+  <form method="post" action="{% url 'mark_missed' %}" data-skip-form onsubmit="return confirm('Skip {{ current.ticket_number }}? Tiket kembali menunggu dan mundur 3 posisi antrean.');">
+    {% csrf_token %}<input type="hidden" name="desk_no" value="{{ desk.number }}">
+    <button type="submit" class="action-button skip-button" data-skip-button>SKIP ANTREAN · LEWATI 3 NOMOR</button>
+  </form>
+</div>
 {% else %}<div class="empty-current"><div class="empty-icon">✓</div><h3>Loket siap melayani</h3><p class="muted">Belum ada mahasiswa yang sedang dipanggil di loket ini.</p><form method="post" action="{% url 'call_next' %}">{% csrf_token %}<input type="hidden" name="desk_no" value="{{ desk.number }}"><button class="btn primary full" {% if desk.status != 'buka' %}disabled{% endif %}>Panggil Berikutnya</button></form>{% if desk.status != 'buka' %}<small class="muted">Ubah status loket menjadi Buka untuk memanggil antrean.</small>{% endif %}</div>{% endif %}
-</section><aside class="panel waiting-panel"><div class="panel-title"><div><div class="eyebrow">DAFTAR MENUNGGU</div><h2>Antrean berikutnya</h2><small class="muted tiny">Diperbarui otomatis setiap 3 detik.</small></div><span class="count-badge" data-live-waiting-count>{{ waiting_count }}</span></div><div data-live-waiting-list data-live-url="{% url 'live_queue_data' %}">{% for ticket in waiting %}<div class="waiting-row"><b class="waiting-number">{{ ticket.ticket_number }}</b><div><b>{{ ticket.visitor_name }}</b><small>{{ ticket.registered_at|date:'H:i:s' }} · {{ ticket.get_category_display }}</small></div></div>{% empty %}<div class="empty-state">Belum ada antrean yang menunggu.</div>{% endfor %}</div></aside></div>
+</section><aside class="panel waiting-panel"><div class="panel-title"><div><div class="eyebrow">DAFTAR MENUNGGU</div><h2>Siapa yang sedang menunggu?</h2><small class="muted tiny">Nomor, nama pengunjung, dan kategori · diperbarui otomatis setiap 3 detik.</small></div><span class="count-badge" data-live-waiting-count>{{ waiting_count }}</span></div><div data-live-waiting-list data-live-url="{% url 'live_queue_data' %}">{% for ticket in waiting %}<div class="waiting-row"><b class="waiting-number">{{ ticket.ticket_number }}</b><div><b>{{ ticket.visitor_name }}</b><small>{{ ticket.registered_at|date:'H:i:s' }} · {{ ticket.get_category_display }}</small></div></div>{% empty %}<div class="empty-state">Belum ada antrean yang menunggu.</div>{% endfor %}</div></aside></div>
+<section class="history-grid">
+  <section class="panel history-panel">
+    <div class="panel-title">
+      <div><div class="eyebrow">RIWAYAT HARI INI</div><h2>Antrean selesai</h2></div>
+      <span class="count-badge">{{ completed_count }}</span>
+    </div>
+    <div class="history-list">
+      {% for ticket in completed_tickets %}
+      <div class="history-row">
+        <b class="waiting-number">{{ ticket.ticket_number }}</b>
+        <div class="history-detail">
+          <b>{{ ticket.visitor_name }}</b>
+          <small>{{ ticket.completed_at|date:'H:i' }} WITA · {{ ticket.assigned_desk.name|default:'—' }} · {{ ticket.handled_by.display_name|default:'—' }}</small>
+        </div>
+        <span class="history-status done-label">Selesai</span>
+      </div>
+      {% empty %}<div class="empty-state">Belum ada antrean yang selesai hari ini.</div>{% endfor %}
+    </div>
+  </section>
+  <section class="panel history-panel">
+    <div class="panel-title">
+      <div><div class="eyebrow">RIWAYAT HARI INI</div><h2>Antrean terlewat</h2></div>
+      <span class="count-badge">{{ missed_count }}</span>
+    </div>
+    <div class="history-list">
+      {% for ticket in missed_tickets %}
+      <div class="history-row">
+        <b class="waiting-number">{{ ticket.ticket_number }}</b>
+        <div class="history-detail">
+          <b>{{ ticket.visitor_name }}</b>
+          <small>{{ ticket.last_called_at|date:'H:i'|default:'—' }} WITA · {{ ticket.assigned_desk.name|default:'—' }} · {{ ticket.handled_by.display_name|default:'—' }}</small>
+        </div>
+        <span class="history-status missed-label">Terlewat</span>
+      </div>
+      {% empty %}<div class="empty-state">Belum ada antrean yang terlewat hari ini.</div>{% endfor %}
+    </div>
+  </section>
+</section>
 {% endblock %}
 {% block scripts %}
 <script src="{% static 'js/queue-live.js' %}"></script>
+<script>
+(() => {
+  function setupCooldown(formSelector, buttonSelector, seconds, readyText, waitingText) {
+    const form = document.querySelector(formSelector);
+    if (!form) return;
+    const button = form.querySelector(buttonSelector);
+    const calledAt = new Date(form.dataset.lastCalled).getTime();
+    if (!Number.isFinite(calledAt)) {
+      // Jika belum ada waktu pemanggilan sebelumnya, aksi pertama boleh dilakukan.
+      // Pembatasan cooldown 30 detik tetap harus divalidasi oleh server.
+      button.disabled = false;
+      button.textContent = readyText;
+      return;
+    }
+    function update() {
+      const remaining = Math.max(0, seconds * 1000 - (Date.now() - calledAt));
+      if (remaining <= 0) {
+        button.disabled = false;
+        button.textContent = readyText;
+      } else {
+        button.disabled = true;
+        const total = Math.ceil(remaining / 1000);
+        button.textContent = `Tersedia dalam 0:${String(total).padStart(2, '0')}`;
+      }
+    }
+    update();
+    window.setInterval(update, 500);
+  }
+  setupCooldown('[data-recall-form]', '[data-recall-button]', 30,
+    'PANGGIL ULANG', 'PANGGIL ULANG BELUM TERSEDIA');
+  // Skip is immediate; only repeated recall uses a 30-second cooldown.
+})();
+</script>
 {% endblock %}
 

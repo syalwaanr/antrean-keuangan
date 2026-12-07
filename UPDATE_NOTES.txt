@@ -1,0 +1,52 @@
+CATATAN PEMBARUAN — INFORMASI ANTREAN UMKT
+
+FITUR ANTREAN
+- Maksimal 50 tiket berstatus Menunggu. Ketika jumlahnya mencapai 50, pendaftaran otomatis ditutup.
+- Halaman pendaftaran yang sudah terbuka memeriksa kapasitas setiap 3 detik. Formulir langsung disembunyikan saat antrean mencapai 50.
+- Pesan penutupan kapasitas: “Belum bisa daftar, sedang ada 50 antrean aktif. Silakan kembali lagi nanti.” Pendaftaran dibuka lagi jika jumlah antrean Menunggu turun di bawah 50 dan jadwal operasional mengizinkan.
+- Panggil Ulang dapat dilakukan berkali-kali tanpa batas jumlah, dengan jeda minimal 30 detik dari panggilan terakhir.
+- Tombol Skip ditampilkan tepat di bawah Panggil Ulang. Setelah 30 detik sejak panggilan terakhir, tiket yang di-skip dikembalikan ke status Menunggu setelah tiga tiket yang sedang menunggu (atau setelah semua tiket yang tersedia jika kurang dari tiga).
+
+INFORMASI ANTREAN
+- Judul header menggunakan “INFORMASI ANTREAN”.
+- Susunan layar tetap lengkap: QR pendaftaran dan jadwal di kiri, empat kartu loket serta antrean menunggu di tengah, dan Pengumuman di kanan.
+- Seluruh area konten Informasi Antrean diturunkan 200 px sesuai permintaan dan halaman dibuat dapat di-scroll agar jadwal Jumat serta footer tidak terpotong.
+- Bagian Panggilan Terbaru pada panel Pengumuman mengikuti panggilan terakhir dari loket mana pun. Jika tiket masih Dipanggil, tampil instruksi menuju loket; jika sudah Selesai, tampil sebagai panggilan terakhir dari loket tersebut.
+- Footer dibuat satu baris sederhana mengikuti contoh: kredit pengembang dan nama sistem di kiri, tanggal otomatis di kanan; footer dijaga agar terlihat di bagian bawah layar.
+- Pembaruan data Informasi Antrean berjalan otomatis setiap 3 detik.
+
+PERSIAPAN PENGUJIAN LOKAL
+1. Ekstrak ZIP ke folder baru.
+2. Jalankan START_LOCAL.bat, atau ikuti langkah di README.md.
+3. Pastikan perintah `python manage.py migrate` dijalankan sebelum pengujian.
+4. File `db.sqlite3` dari project sebelumnya tetap disertakan. Sebelum mengganti folder project yang sedang dipakai, cadangkan database lokal kamu terlebih dahulu. Jangan menimpa database yang sudah berisi data antrean nyata dengan database dari ZIP.
+
+Migrasi 0003 dan 0004 tetap diperlukan: 0003 menambahkan posisi antrean dan jumlah skip, sedangkan 0004 menambahkan file PDF pengumuman. Tidak ada migrasi database baru untuk pembaruan tampilan dan logika panggilan terbaru pada versi ini.
+
+PERBAIKAN TOMBOL PETUGAS
+- Struktur template dashboard diperbaiki agar CSS tombol tidak masuk ke dalam elemen judul halaman.
+- Tombol PANGGIL ULANG dan SKIP ANTREAN kini tampil sebagai dua tombol terpisah dan tersusun vertikal. Tombol Skip tetap terlihat saat hitung mundur 30 detik berlangsung.
+- Setelah cooldown selesai, kedua tombol menjadi aktif. Skip mengembalikan tiket ke antrean setelah tiga tiket yang sedang menunggu.
+- Label menu navigasi dan judul halaman diseragamkan menjadi Informasi Antrean.
+
+
+QR Display TV diperbesar: aturan ukuran utama, layar pendek, dan layar kecil telah diselaraskan agar media query tidak menimpa ukuran QR yang lebih besar.
+
+
+Perbaikan final tombol Skip (7 Desember 2026):
+- Tombol PANGGIL ULANG dan SKIP ANTREAN sekarang ditampilkan berdampingan pada Dashboard Petugas serta Dashboard Admin/Root (panel Loket Terpilih).
+- Skip selalu terlihat saat ada tiket berstatus Dipanggil dan mengirim tiket kembali ke antrean setelah tiga nomor berikutnya.
+- Panggil Ulang memiliki cooldown 30 detik. Skip dapat langsung digunakan tanpa menunggu cooldown dan tetap divalidasi status tiketnya di server.
+- Dashboard login diberi no-cache dan refresh CSRF cookie setelah login/token rotation.
+- Sebelum POST, JavaScript menyelaraskan hidden csrfmiddlewaretoken dengan cookie csrftoken terkini. Proteksi CSRF Django tetap aktif.
+- Tidak ada perubahan pada db.sqlite3 atau data akun/tiket.
+
+
+UPDATE ANTREAN HARIAN WITA + DISPLAY TV
+- Zona waktu aplikasi ditetapkan Asia/Makassar (WITA). Nomor tiket dan tanggal antrean baru berganti pada pukul 00:00 WITA.
+- Urutan antrean di Dashboard dan Display TV memakai aturan pengurutan yang sama: queue_position, lalu waktu daftar, lalu ID.
+- Skip memindahkan tiket aktif ke belakang 3 tiket menunggu (atau ke posisi terakhir jika antrean yang menunggu kurang dari 3). Display TV memperbarui daftar otomatis maksimal 3 detik setelah aksi.
+- Display TV menampilkan hingga 8 nomor berikutnya sesuai urutan Dashboard.
+- Tiket aktif mahasiswa dibatasi per tanggal layanan, sehingga tiket aktif kemarin tidak menghalangi pendaftaran baru pada hari WITA berikutnya.
+
+PENTING: Setelah menyalin project, jalankan `python manage.py migrate` satu kali agar constraint database aktif per hari diperbarui. Jangan hapus db.sqlite3.

@@ -5,14 +5,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-only-change-this-before-hosting-umkt-queue')
 DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,*').split(',') if h.strip()]
-ALLOWED_HOSTS += [
-    'antreankeuangan-aacqdfajefduhnh9.indonesiacentral-01.azurewebsites.net',
-]
-
 CSRF_TRUSTED_ORIGINS = [u.strip() for u in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if u.strip()]
-CSRF_TRUSTED_ORIGINS += [
-    'https://antreankeuangan-aacqdfajefduhnh9.indonesiacentral-01.azurewebsites.net',
-]
 
 INSTALLED_APPS = [
     'django.contrib.auth',

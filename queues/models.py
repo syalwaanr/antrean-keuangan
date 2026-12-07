@@ -68,6 +68,8 @@ class Ticket(models.Model):
     completed_at = models.DateTimeField(blank=True, null=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=WAITING, db_index=True)
     call_count = models.PositiveSmallIntegerField(default=0)
+    queue_position = models.PositiveIntegerField(blank=True, null=True, db_index=True)
+    skip_count = models.PositiveSmallIntegerField(default=0)
     assigned_desk = models.ForeignKey(Desk, blank=True, null=True, on_delete=models.SET_NULL, related_name='tickets')
     handled_by = models.ForeignKey(settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.SET_NULL, related_name='handled_tickets')
     note = models.CharField(max_length=255, blank=True)
@@ -76,7 +78,7 @@ class Ticket(models.Model):
         ordering = ['registered_at', 'id']
         constraints = [
             models.UniqueConstraint(fields=['service_date', 'daily_number'], name='unique_daily_ticket_sequence'),
-            models.UniqueConstraint(fields=['nim'], condition=Q(nim__isnull=False, status__in=['menunggu', 'dipanggil']), name='unique_active_student_ticket'),
+            models.UniqueConstraint(fields=['service_date', 'nim'], condition=Q(nim__isnull=False, status__in=['menunggu', 'dipanggil']), name='unique_active_student_ticket_per_day'),
         ]
 
     def __str__(self):
@@ -96,7 +98,8 @@ class Ticket(models.Model):
 
 class Announcement(models.Model):
     title = models.CharField(max_length=150)
-    body = models.TextField()
+    body = models.TextField(blank=True)
+    pdf_file = models.FileField(upload_to='announcements/%Y/%m/', blank=True, null=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

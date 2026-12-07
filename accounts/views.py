@@ -6,12 +6,15 @@ from django.core.files.base import ContentFile
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth import get_user_model
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
+from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.cache import never_cache
 from django.utils import timezone
 from queues.models import Announcement, Desk, ServiceControl, Ticket
 
@@ -43,12 +46,17 @@ def management_required(view):
     @wraps(view)
     @login_required
     def wrapped(request, *args, **kwargs):
-        if request.user.role not in (User.ROOT, User.ADMIN):
+        if (
+            request.user.role not in (User.ROOT, User.ADMIN)
+            and not (request.user.is_staff or request.user.is_superuser)
+        ):
             return HttpResponseForbidden('Akses hanya untuk Admin atau Root.')
         return view(request, *args, **kwargs)
     return wrapped
 
 
+@never_cache
+@ensure_csrf_cookie
 def login_view(request):
     if request.user.is_authenticated:
         return redirect('dashboard')
@@ -106,7 +114,12 @@ def toggle_display_name(request):
 
 @login_required
 def dashboard(request):
-    if request.user.role in (User.ROOT, User.ADMIN):
+    # Admin/Root and Django staff/superusers go straight to the admin dashboard.
+    if (
+        request.user.is_superuser
+        or request.user.is_staff
+        or request.user.role in (User.ROOT, User.ADMIN)
+    ):
         return redirect('admin_dashboard')
 
     return redirect('staff_dashboard')
@@ -213,6 +226,8 @@ def profile(request):
     return render(request, 'accounts/profile.html')
 
 
+@never_cache
+@ensure_csrf_cookie
 @management_required
 def admin_dashboard(request):
     # Admin and Root can also work as the operator of any selected desk.
@@ -255,7 +270,33 @@ def admin_dashboard(request):
         and (timezone.now() - current_ticket.last_called_at).total_seconds() >= 120
     )
 
+    staff_recap = User.objects.filter(
+        role=User.STAFF, is_active=True
+    ).annotate(
+        done_today=Count(
+            'handled_tickets',
+            filter=Q(handled_tickets__service_date=timezone.localdate(),
+                     handled_tickets__status=Ticket.DONE)
+        ),
+        missed_today=Count(
+            'handled_tickets',
+            filter=Q(handled_tickets__service_date=timezone.localdate(),
+                     handled_tickets__status=Ticket.MISSED)
+        ),
+        active_today=Count(
+            'handled_tickets',
+            filter=Q(handled_tickets__service_date=timezone.localdate(),
+                     handled_tickets__status=Ticket.CALLED)
+        ),
+        total_today=Count(
+            'handled_tickets',
+            filter=Q(handled_tickets__service_date=timezone.localdate())
+                 & ~Q(handled_tickets__status=Ticket.CANCELLED)
+        ),
+    ).order_by('assigned_desk', 'full_name', 'username')
+
     context = {
+        'staff_recap': staff_recap,
         'users': User.objects.all().order_by('role', 'username'),
         'desks': desks,
         'selected_desk': selected_desk,
@@ -277,46 +318,30 @@ def admin_dashboard(request):
 @require_POST
 def announcement_manage(request):
     action = request.POST.get('action')
-
     if action == 'add':
         title = request.POST.get('title', '').strip()[:150]
         body = request.POST.get('body', '').strip()
-
-        if title and body:
-            Announcement.objects.create(
-                title=title,
-                body=body,
-                is_active=True
-            )
-            messages.success(
-                request,
-                'Pengumuman berhasil ditambahkan ke Display TV.'
-            )
+        uploaded_pdf = request.FILES.get('pdf_file')
+        if not title:
+            messages.error(request, 'Judul pengumuman wajib diisi.')
+        elif not body and not uploaded_pdf:
+            messages.error(request, 'Isi pengumuman atau file PDF wajib diisi.')
+        elif uploaded_pdf and (not uploaded_pdf.name.lower().endswith('.pdf') or uploaded_pdf.content_type not in ('application/pdf', 'application/x-pdf')):
+            messages.error(request, 'File harus berupa PDF.')
+        elif uploaded_pdf and uploaded_pdf.size > 10 * 1024 * 1024:
+            messages.error(request, 'Ukuran PDF maksimal 10 MB.')
         else:
-            messages.error(
-                request,
-                'Judul dan isi pengumuman wajib diisi.'
-            )
-
+            Announcement.objects.create(title=title, body=body, pdf_file=uploaded_pdf, is_active=True)
+            messages.success(request, 'Pengumuman berhasil ditambahkan ke Display TV.')
     elif action == 'toggle':
-        item = get_object_or_404(
-            Announcement,
-            pk=request.POST.get('announcement_id')
-        )
+        item = get_object_or_404(Announcement, pk=request.POST.get('announcement_id'))
         item.is_active = not item.is_active
         item.save(update_fields=['is_active'])
-
         messages.success(request, 'Status pengumuman diperbarui.')
-
     elif action == 'delete':
-        item = get_object_or_404(
-            Announcement,
-            pk=request.POST.get('announcement_id')
-        )
+        item = get_object_or_404(Announcement, pk=request.POST.get('announcement_id'))
         item.delete()
-
         messages.success(request, 'Pengumuman dihapus.')
-
     return redirect('admin_dashboard')
 
 
@@ -587,6 +612,7 @@ def desk_status(request, desk_no):
         from queues.models import Ticket
 
         active = Ticket.objects.filter(
+            service_date=timezone.localdate(),
             assigned_desk=desk,
             status=Ticket.CALLED
         ).exists()
