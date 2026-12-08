@@ -80,7 +80,7 @@ if os.environ.get('DB_ENGINE', 'sqlite').lower() in ('postgres', 'postgresql'):
             'NAME': os.environ.get('DB_NAME', 'umkt_queue'),
             'USER': os.environ.get('DB_USER', 'postgres'),
             'PASSWORD': os.environ.get('DB_PASSWORD', ''),
-            'HOST': os.environ.get('DB_HOST', 'localhost'),
+            'HOST': os.enzviron.get('DB_HOST', 'localhost'),
             'PORT': os.environ.get('DB_PORT', '5432'),
             'CONN_MAX_AGE': 60,
         }
@@ -89,7 +89,7 @@ else:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
+            'NAME': '/home/data/db.sqlite3',
             'OPTIONS': {'timeout': 20},
         }
     }
