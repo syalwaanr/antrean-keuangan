@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block title %}Login Petugas · Antrean Keuangan UMKT{% endblock %}
+{% block content %}
+<div class="auth-wrap"><section class="panel auth-panel"><div class="eyebrow">AREA PETUGAS & ADMIN</div><h1>Selamat datang kembali</h1><p class="muted">Masuk untuk mengelola pelayanan antrean keuangan UMKT.</p>
+<form method="post" class="form-stack">{% csrf_token %}<label>Username<input name="username" autocomplete="username" required autofocus></label><label>Password<div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required><button class="eye-button" type="button" data-toggle-password="password" aria-label="Lihat password">◉</button></div></label><button class="btn primary full" type="submit">Masuk</button></form>
+<a class="small-link" href="{% url 'home' %}">← Kembali ke beranda</a></section></div>
+{% endblock %}

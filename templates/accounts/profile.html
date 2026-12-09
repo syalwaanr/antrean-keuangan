@@ -1,0 +1,176 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Profil Saya{% endblock %}
+
+{% block content %}
+
+<div class="profile-page">
+
+    <div class="content-heading profile-heading">
+        <div class="eyebrow">PENGATURAN AKUN</div>
+        <h1>Profil Saya</h1>
+        <p class="muted">Kelola foto, informasi pribadi, dan keamanan akun Anda.</p>
+    </div>
+
+    <div class="profile-layout">
+
+        <!-- INFORMASI PROFIL -->
+        <section class="panel profile-main-card">
+
+            <div class="profile-section-heading">
+                <div>
+                    <div class="eyebrow">INFORMASI PRIBADI</div>
+                    <h2>Informasi Profil</h2>
+                </div>
+            </div>
+
+            <form method="post" enctype="multipart/form-data" class="form-stack">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="profile">
+
+                <!-- FOTO DAN IDENTITAS -->
+                <div class="profile-photo-preview">
+                    {% if user.profile_photo %}
+                        <img class="profile-large" src="{{ user.profile_photo.url }}" alt="Foto profil">
+                    {% else %}
+                        <div class="profile-placeholder">
+                            {{ user.display_name|first|upper }}
+                        </div>
+                    {% endif %}
+
+                    <div class="profile-preview-info">
+                        <b>{{ user.display_name }}</b>
+                        <span>{{ user.username }}</span>
+                        <small>
+                            {{ user.get_role_display }}
+                            {% if user.assigned_desk %}
+                                · Loket {{ user.assigned_desk }}
+                            {% endif %}
+                        </small>
+                    </div>
+                </div>
+
+                <div class="profile-field-divider"></div>
+
+                <!-- NAMA LENGKAP -->
+                <label>
+                    Nama lengkap
+                    <input
+                        type="text"
+                        name="full_name"
+                        value="{{ user.full_name }}"
+                        placeholder="Masukkan nama lengkap"
+                        required
+                    >
+                </label>
+
+                <!-- UPLOAD FOTO -->
+                <label>
+                    Foto profil
+                    <input
+                        type="file"
+                        name="profile_photo"
+                        accept="image/jpeg,image/png,image/webp"
+                    >
+                    <small class="muted">
+                        Format JPG, PNG, atau WebP. Ukuran maksimal yang disarankan 2 MB.
+                    </small>
+                </label>
+
+                <!-- HAPUS FOTO PROFIL -->
+                {% if user.profile_photo %}
+                <label class="remove-photo-option">
+                    <input
+                        type="checkbox"
+                        name="remove_profile_photo"
+                        value="1"
+                    >
+                    <span>Hapus foto profil saat ini</span>
+                </label>
+                {% endif %}
+
+                <button class="btn primary profile-save-btn" type="submit">
+                    Simpan Perubahan Profil
+                </button>
+
+            </form>
+        </section>
+
+        <!-- UBAH PASSWORD -->
+        <section class="panel profile-password-card">
+
+            <div class="profile-section-heading">
+                <div>
+                    <div class="eyebrow">KEAMANAN AKUN</div>
+                    <h2>Ubah Password</h2>
+                </div>
+                <div class="profile-security-icon">🔒</div>
+            </div>
+
+            <p class="muted profile-password-description">
+                Gunakan password baru yang kuat untuk menjaga keamanan akun Anda.
+            </p>
+
+            <form method="post" class="form-stack">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="password">
+
+                <label>
+                    Password lama
+                    <div class="password-wrap">
+                        <input
+                            id="oldpw"
+                            type="password"
+                            name="old_password"
+                            placeholder="Masukkan password lama"
+                            required
+                        >
+                        <button class="eye-button" type="button" data-toggle-password="oldpw">◉</button>
+                    </div>
+                </label>
+
+                <label>
+                    Password baru
+                    <div class="password-wrap">
+                        <input
+                            id="newpw"
+                            type="password"
+                            name="new_password1"
+                            placeholder="Masukkan password baru"
+                            required
+                        >
+                        <button class="eye-button" type="button" data-toggle-password="newpw">◉</button>
+                    </div>
+                </label>
+
+                <label>
+                    Ulangi password baru
+                    <div class="password-wrap">
+                        <input
+                            id="newpw2"
+                            type="password"
+                            name="new_password2"
+                            placeholder="Ulangi password baru"
+                            required
+                        >
+                        <button class="eye-button" type="button" data-toggle-password="newpw2">◉</button>
+                    </div>
+                </label>
+
+                <button class="btn soft profile-save-btn" type="submit">
+                    Ubah Password
+                </button>
+
+            </form>
+        </section>
+
+    </div>
+
+    <div class="profile-back-link">
+        <a href="{% url 'admin_dashboard' %}">← Kembali ke Dashboard</a>
+    </div>
+
+</div>
+
+{% endblock %}

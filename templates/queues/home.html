@@ -1,0 +1,35 @@
+{% extends 'base.html' %}{% block title %}Antrean Keuangan UMKT{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <div class="eyebrow">UNIVERSITAS MUHAMMADIYAH KALIMANTAN TIMUR</div>
+    <h1>Pelayanan keuangan,<br><span>lebih tertib dan mudah.</span></h1>
+    <p>Daftar antrean melalui ponsel, simpan tiket digital, dan pantau informasi pelayanan secara langsung.</p>
+    <div class="hero-hours">
+      <b>Jam operasional pendaftaran</b>
+      <span>Senin–Kamis: 08.30–10.30 dan 13.30–15.00 WITA</span>
+      <span>Jumat: 08.30–10.30 WITA</span>
+      <span>Sabtu–Minggu: Tutup</span>
+    </div>
+    <div class="hero-actions">
+      <a class="btn soft" href="{% url 'ticket_lookup' %}">Cek Tiket Saya</a>
+    </div>
+  </div>
+  <div class="hero-art">
+    <div class="art-card">
+      <div class="art-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+      <div class="art-kicker">NOMOR ANTREAN</div>
+      <div class="art-number">A037</div>
+      <div class="art-pill">Tiket digital</div>
+      <div class="art-line"></div>
+      <div class="art-row"><span>Loket</span><b>Menunggu panggilan</b></div>
+    </div>
+    <div class="art-orbit"></div>
+  </div>
+</section>
+<section class="section-head">
+  <div><div class="eyebrow">INFORMASI LAYANAN</div><h2>Status loket</h2></div>
+  <span class="live-tag"><i></i> Diperbarui otomatis</span>
+</section>
+<div class="desk-grid">{% for desk in desks %}<div class="desk-card"><div class="desk-avatar">{{ desk.number }}</div><div><b>{{ desk.name }}</b><span class="status-text {{ desk.status }}">{{ desk.get_status_display }}</span></div></div>{% endfor %}</div>
+{% endblock %}

@@ -1,0 +1,237 @@
+{% extends 'base.html' %}
+{% block title %}Informasi Antrean UMKT{% endblock %}
+{% block head %}
+<style>
+/* Display TV: rapat ke navbar di atas dan footer di bawah, tanpa ruang kosong vertikal. */
+html, body { width:100%; height:100%; min-height:100%; margin:0; background:#f3f6fb; }
+body { height:100vh; min-height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+body .topbar { position:relative; top:auto; flex:0 0 auto; }
+body .page-shell:has(.tv-layout) {
+  flex:1 1 auto; min-height:0; height:auto; max-width:none; width:100%;
+  margin:0; padding:8px 18px 4px; box-sizing:border-box;
+  display:flex; flex-direction:column; justify-content:flex-start; align-items:stretch;
+  overflow:hidden;
+}
+body .footer { display:none !important; }
+.tv-header { flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0 0 8px; }
+.tv-header h1 { color:#172b4d; font-size:clamp(20px,2vw,30px); line-height:1.12; margin:0; }
+.tv-header p { color:#718097; margin:3px 0 0; font-size:12px; }
+.tv-header-actions { display:flex; flex-direction:column; align-items:flex-end; gap:6px; flex:0 0 auto; }
+.tv-clock { color:#172b4d; font-size:clamp(22px,2.6vw,34px); line-height:1; font-weight:900; }
+.tv-sound-toggle { display:inline-flex; align-items:center; justify-content:center; min-width:190px; padding:8px 14px; border:1px solid #cbd5e1; border-radius:999px; background:#e8eef7; color:#10233f; font-size:11px; font-weight:800; cursor:pointer; }
+.tv-sound-toggle.is-enabled { background:#d9f3e5; border-color:#9bd6b4; color:#176b43; }
+.tv-layout { display:grid; grid-template-columns:minmax(230px,.9fr) minmax(430px,1.45fr) minmax(250px,1fr); grid-template-rows:minmax(0,1fr); gap:10px; flex:1 1 0; min-height:0; align-items:stretch; overflow:hidden; }
+.tv-left, .tv-center, .tv-right { min-width:0; min-height:0; display:flex; flex-direction:column; gap:8px; overflow:hidden; }
+.tv-panel { min-height:0; background:#fff; border:1px solid #dce3ed; border-radius:15px; padding:10px; box-sizing:border-box; overflow:hidden; }
+.tv-left .tv-qr-card { flex:1 1 0; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+.tv-qr-card h3, .tv-schedule h3, .tv-announcement h3 { color:#172b4d; font-size:16px; line-height:1.2; margin:0 0 6px; }
+.tv-qr-card p { color:#718097; font-size:12px; margin:0 0 6px; }
+.tv-qr { display:block; width:min(300px,38vh,95%); height:min(300px,38vh,95%); object-fit:contain; }
+.tv-schedule { flex:0 0 112px; min-height:112px; overflow:hidden; }
+.tv-schedule h3 { margin-bottom:5px; }
+.tv-schedule-row { display:grid; grid-template-columns:42% 58%; color:#26364b; font-size:12px; line-height:1.32; margin:3px 0; gap:4px; }
+.tv-schedule-row b { display:block; font-weight:900; }
+.tv-schedule-hours {font-weight:900; white-space:nowrap;}
+.tv-announcement-body{color:#26364b;font-size:clamp(13px,1.15vw,18px);line-height:1.45;white-space:pre-wrap;overflow:auto;max-height:34%;margin:0 0 8px;}
+.tv-center .tv-desk-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); gap:8px; flex:1 1 0; min-height:0; }
+.tv-desk { min-width:0; min-height:0; box-sizing:border-box; background:#fff; border:1px solid #dce3ed; border-radius:15px; padding:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; }
+.tv-desk-head { width:100%; display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:14px; font-weight:800; }
+.tv-desk-head > span:first-child { color:#172b4d; }
+.tv-number { color:#172b4d; font-size:clamp(26px,2.7vw,42px); line-height:1.05; font-weight:900; margin:8px 0; }
+.tv-staff { color:#718097; font-size:11px; text-align:center; }
+.tv-staff-photo { width:30px; height:30px; object-fit:cover; border-radius:50%; vertical-align:middle; margin-right:5px; }
+.tv-waiting { flex:0 0 auto; min-height:86px; text-align:center; padding:8px 10px; }
+.tv-waiting-summary { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; margin:0 0 5px; color:#172b4d; font-weight:800; text-align:center; }
+.tv-waiting-count { font-size:clamp(24px,2.3vw,32px); line-height:1.05; font-weight:900; }
+.tv-waiting-label { font-size:13px; text-transform:uppercase; }
+.tv-waiting-list { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:5px; }
+.tv-waiting-list span { background:#f0f3f8; border:1px solid #dce3ed; border-radius:8px; padding:5px 8px; font-size:12px; font-weight:800; }
+.tv-ready-label { font-size:11px; font-weight:800; margin-right:2px; }
+.tv-right .tv-announcement { flex:1 1 0; min-height:0; height:auto; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:8px; text-align:center; padding:10px; }
+.tv-pdf-container { display:flex; flex:1 1 0; min-height:0; overflow:hidden; align-items:stretch; justify-content:stretch; }
+.tv-pdf-preview { width:100%; height:100%; min-height:0; background:#f6f7fa; border:1px solid #dce3ed; border-radius:9px; display:flex; align-items:stretch; justify-content:stretch; flex:1; overflow:hidden; }
+.tv-pdf-preview iframe { display:block; width:100%; height:100%; min-height:0; flex:1; border:0; border-radius:8px; }
+.tv-pdf-empty { width:100%; display:flex; align-items:center; justify-content:center; color:#64748b; font-size:14px; }
+.tv-footer { flex:0 0 27px; min-height:27px; display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px; padding:4px 6px 0; border-top:1px solid #dce3ed; color:#7b8798; text-align:left; font-size:10px; letter-spacing:.7px; line-height:1.2; white-space:nowrap; box-sizing:border-box; }
+.tv-footer-date { text-align:right; }
+@media (max-height:700px) and (min-width:1001px) {
+  body .page-shell:has(.tv-layout) { padding-top:5px; padding-bottom:3px; }
+  .tv-header { margin-bottom:5px; }
+  .tv-header h1 { font-size:22px; }
+  .tv-header p { font-size:10px; }
+  .tv-header-actions { gap:4px; }
+  .tv-clock { font-size:24px; }
+  .tv-sound-toggle { padding:5px 10px; min-width:170px; }
+  .tv-layout, .tv-left, .tv-center, .tv-right { gap:6px; }
+  .tv-schedule { flex-basis:124px; min-height:124px; }
+  .tv-schedule-row { font-size:11px; line-height:1.22; margin:2px 0; }
+  .tv-panel, .tv-desk { padding:7px; }
+  .tv-qr { width:min(270px,36vh,95%); height:min(270px,36vh,95%); }
+  .tv-number { margin:4px 0; }
+  .tv-footer { flex-basis:24px; min-height:24px; margin-top:2px; padding-top:3px; }
+}
+@media (max-width:1000px) {
+  html, body { height:auto; min-height:100%; }
+  body { height:auto; min-height:100vh; overflow-x:hidden; overflow-y:auto; }
+  body .topbar { position:sticky; top:0; }
+  body .page-shell:has(.tv-layout) { flex:0 0 auto; min-height:0; height:auto; padding:10px 8px 5px; overflow:visible; }
+  .tv-layout { grid-template-columns:1fr; grid-template-rows:auto; flex:0 0 auto; min-height:0; overflow:visible; }
+  .tv-left, .tv-center, .tv-right { min-height:0; overflow:visible; }
+  .tv-left .tv-qr-card { flex:0 0 auto; min-height:260px; }
+  .tv-schedule { flex:0 0 auto; min-height:136px; }
+  .tv-center .tv-desk-grid { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(145px,1fr)); min-height:300px; }
+  .tv-waiting { min-height:86px; }
+  .tv-right .tv-announcement { flex:0 0 auto; min-height:320px; }
+  .tv-pdf-container { min-height:260px; }
+  .tv-footer { margin-top:5px; white-space:normal; }
+}
+@media (max-width:560px) {
+  .tv-header { align-items:flex-start; }
+  .tv-header h1 { font-size:20px; }
+  .tv-header p { max-width:210px; font-size:10px; }
+  .tv-header-actions { gap:5px; }
+  .tv-clock { font-size:20px; }
+  .tv-sound-toggle { min-width:0; font-size:9px; padding:6px 8px; }
+  .tv-qr { width:min(210px,45vw,45vh); height:min(210px,45vw,45vh); }
+  .tv-footer { align-items:flex-start; font-size:9px; }
+  .tv-footer-date { white-space:nowrap; }
+}
+/* PAKSA LAYOUT HORIZONTAL UNTUK TV LANDSCAPE */
+@media screen and (orientation: landscape) {
+    .tv-layout {
+        display: grid !important;
+        grid-template-columns:
+            minmax(220px, .9fr)
+            minmax(420px, 1.45fr)
+            minmax(240px, 1fr) !important;
+        gap: 18px !important;
+        width: 100% !important;
+    }
+
+    .tv-left,
+    .tv-center,
+    .tv-right {
+        display: flex !important;
+        flex-direction: column !important;
+        min-width: 0 !important;
+        width: 100% !important;
+    }
+
+    .tv-desk-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+</style>
+{% endblock %}
+{% block content %}
+<div class="tv-header">
+  <div><h1>INFORMASI ANTREAN</h1><p>Pantau nomor antrean yang sedang dipanggil di setiap loket.</p></div>
+  <div class="tv-header-actions"><div class="tv-clock" id="clock">--:--:--</div><button type="button" class="tv-sound-toggle" id="tv-sound-toggle" aria-pressed="false">Suara TV: OFF — Aktifkan</button></div>
+</div>
+<div class="tv-layout">
+  <section class="tv-left">
+    <div class="tv-panel tv-qr-card"><h5>SCAN QR UNTUK MENDAFTAR</h5><img src="{% url 'display_qr' %}" alt="QR pendaftaran" class="tv-qr"></div>
+    <div class="tv-panel tv-schedule"><h3>JADWAL PENDAFTARAN</h3>
+      <div class="tv-schedule-row"><b>Senin - Kamis</b><span class="tv-schedule-hours">08.30 - 10.30<br>13.30 - 15.00</span></div>
+      <div class="tv-schedule-row"><b>Jumat</b><span class="tv-schedule-hours">08.30 - 10.30</span></div>
+      <div class="tv-schedule-row"><b>Istirahat</b><span class="tv-schedule-hours">12.00 - 14.00</span></div>
+    </div>
+  </section>
+  <section class="tv-center">
+    <div class="tv-desk-grid" id="tv-desks">{% for desk in desks %}<div class="tv-desk"><div class="tv-desk-head"><span>{{ desk.name }}</span><span class="tv-status {{ desk.status }}">{{ desk.get_status_display }}</span></div><div class="tv-number">—</div><div class="tv-staff">Menunggu antrean</div></div>{% endfor %}</div>
+    <div class="tv-panel tv-waiting">
+      <div class="tv-waiting-summary"><span class="tv-waiting-count" id="tv-waiting-count">0</span><span class="tv-waiting-label">ANTREAN MENUNGGU</span></div>
+      <div id="tv-waiting-list" class="tv-waiting-list">—</div>
+    </div>
+  </section>
+  <aside class="tv-right">
+    <div class="tv-panel tv-announcement" id="tv-announcement">
+      <h3>PENGUMUMAN</h3>
+      <div id="tv-announcement-body" class="tv-announcement-body"></div>
+      <div id="tv-pdf-container" class="tv-pdf-container">
+        <div class="tv-pdf-empty">Belum ada PDF pengumuman.</div>
+      </div>
+    </div>
+  </aside>
+</div>
+<footer class="tv-footer"><span>Developed with care by <strong>Syalwanoor Novitania</strong> · Antrean Keuangan Universitas Muhammadiyah Kalimantan Timur</span><span class="tv-footer-date" id="tv-footer-date">—</span></footer>
+{% endblock %}
+{% block scripts %}
+<script>
+const dataUrl = "{% url 'display_data' %}";
+let tvSoundEnabled = false;
+let audioContext = null;
+const lastDeskCalls = new Map();
+// Keep the PDF viewer stable between 3-second queue refreshes.
+// Rebuilding the iframe on every poll makes IDM detect the same PDF repeatedly.
+let currentPdfUrl = null;
+let currentPdfObjectUrl = null;
+let pdfLoadSequence = 0;
+function updateAnnouncementPdf(announcement) {
+  const pdfUrl = announcement && announcement.pdf_url ? String(announcement.pdf_url) : '';
+  if (pdfUrl === currentPdfUrl) return;
+  currentPdfUrl = pdfUrl;
+  const sequence = ++pdfLoadSequence;
+  const container = document.getElementById('tv-pdf-container');
+  if (currentPdfObjectUrl) {
+    URL.revokeObjectURL(currentPdfObjectUrl);
+    currentPdfObjectUrl = null;
+  }
+  if (!pdfUrl) {
+    container.innerHTML = ''; 
+    return;
+  }
+  container.innerHTML = '<div class="tv-pdf-preview"><iframe title="PDF pengumuman" aria-label="PDF pengumuman"></iframe></div>';
+  const frame = container.querySelector('iframe');
+  // Load the PDF as a Blob URL so IDM does not intercept repeated direct PDF requests.
+  fetch(pdfUrl, { cache: 'force-cache', credentials: 'same-origin' })
+    .then(response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.blob();
+    })
+    .then(blob => {
+      if (sequence !== pdfLoadSequence || pdfUrl !== currentPdfUrl) return;
+      const objectUrl = URL.createObjectURL(blob);
+      currentPdfObjectUrl = objectUrl;
+      frame.src = objectUrl + '#toolbar=0&navpanes=0&scrollbar=0';
+    })
+    .catch(error => {
+      if (sequence !== pdfLoadSequence) return;
+      console.error('PDF pengumuman gagal dimuat:', error);
+      container.innerHTML = '<div class="tv-pdf-empty">PDF pengumuman tidak dapat dimuat.</div>';
+    });
+}
+function playCallSound(deskName, ticketNumber) {
+  if (!tvSoundEnabled) return;
+  try {
+    if (audioContext && audioContext.state === 'suspended') audioContext.resume();
+    const now = audioContext ? audioContext.currentTime : 0;
+    if (audioContext) [0,0.28].forEach(offset=>{const oscillator=audioContext.createOscillator();const gain=audioContext.createGain();oscillator.type='sine';oscillator.frequency.value=880;gain.gain.setValueAtTime(0.0001,now+offset);gain.gain.exponentialRampToValueAtTime(0.18,now+offset+0.025);gain.gain.exponentialRampToValueAtTime(0.0001,now+offset+0.18);oscillator.connect(gain);gain.connect(audioContext.destination);oscillator.start(now+offset);oscillator.stop(now+offset+0.2);});
+    if ('speechSynthesis' in window){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(`Nomor antrean ${ticketNumber.split('').join(' ')}. Silakan menuju ${deskName}.`);utterance.lang='id-ID';utterance.rate=0.88;window.speechSynthesis.speak(utterance);}
+  }catch(error){console.warn('Suara panggilan tidak dapat diputar:',error);}
+}
+document.getElementById('tv-sound-toggle').addEventListener('click',async function(){
+  if(tvSoundEnabled){tvSoundEnabled=false;if('speechSynthesis'in window)window.speechSynthesis.cancel();this.textContent='Suara TV: OFF — Aktifkan';this.setAttribute('aria-pressed','false');this.classList.remove('is-enabled');return;}
+  try{const C=window.AudioContext||window.webkitAudioContext;if(C){audioContext=audioContext||new C();if(audioContext.state==='suspended')await audioContext.resume();const o=audioContext.createOscillator(),g=audioContext.createGain();o.frequency.value=660;g.gain.value=.08;o.connect(g);g.connect(audioContext.destination);o.start();o.stop(audioContext.currentTime+.12);}tvSoundEnabled=true;this.textContent='Suara TV: ON — Nonaktifkan';this.setAttribute('aria-pressed','true');this.classList.add('is-enabled');}catch(error){this.textContent='Suara TV: OFF — Suara tidak tersedia';}
+});
+async function refreshDisplay(){
+ try{
+  const response=await fetch(dataUrl,{cache:'no-store'});if(!response.ok)return;const data=await response.json();const wrap=document.getElementById('tv-desks');
+  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  wrap.innerHTML=data.desks.map(desk=>{const signature=`${desk.ticket||''}:${desk.call_count||0}`;const previous=lastDeskCalls.get(desk.number);if(desk.ticket&&previous!==undefined&&previous!==signature)playCallSound(desk.name,desk.ticket);lastDeskCalls.set(desk.number,signature);return `<div class="tv-desk"><div class="tv-desk-head"><span>${esc(desk.name)}</span><span class="tv-status ${esc(desk.status_code)}">${esc(desk.status)}</span></div><div class="tv-number">${esc(desk.ticket||'—')}</div><div class="tv-staff">${desk.photo?`<img class="tv-staff-photo" src="${esc(desk.photo)}" alt="">`:''}${esc(desk.staff||'')}</div></div>`;}).join('');
+  document.getElementById('tv-waiting-count').textContent=data.waiting_count??data.waiting.length;
+  document.getElementById('tv-waiting-list').innerHTML=data.waiting.length?'<span class="tv-ready-label">Bersiap:</span>'+data.waiting.slice(0,8).map(number=>`<span>${esc(number)}</span>`).join(''):'Tidak ada antrean';
+  const body=document.getElementById('tv-announcement-body');
+  const ann=data.announcement;
+  body.textContent=ann ? [ann.title,ann.body].filter(Boolean).join('\n\n') : 'Belum ada pengumuman.';
+  updateAnnouncementPdf(data.announcement);
+ }catch(error){console.error('Gagal memperbarui Informasi Antrean:',error);}
+}
+function tick(){const now=new Date();const wita={timeZone:'Asia/Makassar'};document.getElementById('clock').textContent=new Intl.DateTimeFormat('id-ID',{...wita,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);document.getElementById('tv-footer-date').textContent=new Intl.DateTimeFormat('id-ID',{...wita,weekday:'long',day:'2-digit',month:'long',year:'numeric'}).format(now);}
+// Refresh QR image periodically so a TV left open overnight receives the new daily token.
+function refreshDailyQr(){const img=document.querySelector('.tv-qr');if(img){const base="{% url 'display_qr' %}";img.src=base+'?v='+Date.now();}}
+refreshDailyQr();setInterval(refreshDailyQr,60000);
+refreshDisplay();tick();setInterval(refreshDisplay,3000);setInterval(tick,1000);
+</script>
+{% endblock %}

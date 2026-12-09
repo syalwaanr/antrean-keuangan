@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Tiket {{ ticket.ticket_number }}{% endblock %}
+{% block content %}
+<div class="ticket-layout">
+  <section class="ticket-card" id="ticket-live-card"
+           data-status-url="{% url 'ticket_live_status' ticket.public_token %}"
+           data-initial-status="{{ ticket.status }}"
+           data-ticket-number="{{ ticket.ticket_number }}">
+    <div class="ticket-brand">ANTREAN KEUANGAN UMKT</div>
+    <div class="ticket-label">NOMOR ANTREAN ANDA</div>
+    <div class="ticket-number">{{ ticket.ticket_number }}</div>
+    <span id="ticket-status" class="ticket-status status-pill {% if ticket.status == 'selesai' %}is-open{% elif ticket.status == 'menunggu' or ticket.status == 'dipanggil' %}is-waiting{% else %}is-closed{% endif %}">{{ ticket.get_status_display }}</span>
+    <div class="ticket-divider"></div>
+    <div class="ticket-detail"><span>Nama</span><b>{{ ticket.visitor_name }}</b></div>
+    <div class="ticket-detail"><span>Tanggal</span><b>{{ ticket.service_date|date:'d M Y' }}</b></div>
+    <div class="ticket-detail"><span>Waktu daftar</span><b>{{ ticket.registered_at|date:'H:i:s' }} WITA</b></div>
+    <div class="ticket-detail ticket-desk-detail"><span>Loket</span><b id="ticket-desk">{% if ticket.assigned_desk %}{{ ticket.assigned_desk.name }}{% else %}Belum ditentukan{% endif %}</b></div>
+    <div id="ticket-live-message" class="wait-note" aria-live="polite">
+      {% if ticket.status == 'menunggu' %}Masih ada <b>{{ ahead }}</b> antrean sebelum Anda.
+      {% elif ticket.status == 'dipanggil' %}Nomor kamu sedang dipanggil. Silakan menuju loket yang tertera.
+      {% elif ticket.status == 'terlewat' %}Nomor antrean ini telah dilewati. Silakan hubungi petugas.
+      {% endif %}
+    </div>
+    <button type="button" id="enable-ticket-notifications" class="btn primary full">Aktifkan notifikasi panggilan</button>
+    <p class="tiny muted" id="notification-help">Izinkan notifikasi browser agar HP memberi tahu saat nomor kamu dipanggil. Halaman tiket perlu tetap terbuka.</p>
+    <a class="btn soft full" href="{% url 'ticket_lookup' %}">Cari tiket lain</a>
+    <p class="tiny muted">Simpan tautan halaman ini untuk memantau tiket kembali.</p>
+  </section>
+  <aside class="panel">
+    <div class="eyebrow">PANTAU ANTREAN</div>
+    <h2>Jangan tutup tautan ini</h2>
+    <p class="muted">Status tiket diperbarui otomatis. Aktifkan notifikasi pada tombol agar mendapat pemberitahuan saat dipanggil.</p>
+    <div class="refresh-note"><span class="pulse"></span> Pembaruan setiap 5 detik</div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const card = document.getElementById('ticket-live-card');
+  if (!card) return;
+  const endpoint = card.dataset.statusUrl;
+  const ticketNumber = card.dataset.ticketNumber;
+  let previousStatus = card.dataset.initialStatus;
+  let permissionGranted = ('Notification' in window && Notification.permission === 'granted');
+
+  const statusEl = document.getElementById('ticket-status');
+  const deskEl = document.getElementById('ticket-desk');
+  const messageEl = document.getElementById('ticket-live-message');
+  const button = document.getElementById('enable-ticket-notifications');
+  const help = document.getElementById('notification-help');
+
+  function notifyCalled(desk) {
+    const text = `${ticketNumber} dipanggil. Silakan menuju ${desk || 'loket pelayanan'}.`;
+    messageEl.textContent = text;
+    messageEl.className = 'call-note';
+    if (permissionGranted) {
+      try {
+        const notification = new Notification('Antrean kamu dipanggil!', {
+          body: text, tag: `queue-${ticketNumber}`, requireInteraction: true
+        });
+        notification.onclick = () => window.focus();
+      } catch (error) {
+        help.textContent = 'Status berubah menjadi dipanggil, tetapi browser tidak dapat menampilkan notifikasi.';
+      }
+    }
+    if ('vibrate' in navigator) navigator.vibrate([250, 100, 250]);
+  }
+
+  button.addEventListener('click', async () => {
+    if (!('Notification' in window)) {
+      help.textContent = 'Browser ini belum mendukung notifikasi. Biarkan halaman tiket tetap terbuka untuk melihat perubahan status.';
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    permissionGranted = permission === 'granted';
+    help.textContent = permissionGranted
+      ? 'Notifikasi aktif. Biarkan halaman tiket tetap terbuka agar status dapat dipantau.'
+      : 'Izin notifikasi belum diberikan. Kamu tetap bisa memantau status selama halaman ini terbuka.';
+    button.textContent = permissionGranted ? 'Notifikasi aktif' : 'Coba aktifkan notifikasi lagi';
+    button.disabled = permissionGranted;
+  });
+
+  async function refreshTicket() {
+    try {
+      const response = await fetch(endpoint, { cache: 'no-store', credentials: 'same-origin' });
+      if (!response.ok) return;
+      const data = await response.json();
+      statusEl.textContent = data.status_label;
+      deskEl.textContent = data.desk || 'Belum ditentukan';
+      statusEl.className = 'ticket-status status-pill ' + (data.status === 'selesai' ? 'is-open' : (['menunggu', 'dipanggil'].includes(data.status) ? 'is-waiting' : 'is-closed'));
+      if (data.status === 'dipanggil' && previousStatus !== 'dipanggil') {
+        notifyCalled(data.desk);
+      } else if (data.status === 'terlewat') {
+        messageEl.textContent = 'Nomor antrean ini telah dilewati. Silakan hubungi petugas.';
+        messageEl.className = 'wait-note';
+      } else if (data.status === 'selesai') {
+        messageEl.textContent = 'Pelayanan untuk nomor ini telah selesai.';
+        messageEl.className = 'wait-note';
+      }
+      previousStatus = data.status;
+    } catch (error) {
+      // Keep the last known ticket status visible during temporary network interruptions.
+    }
+  }
+
+  if (permissionGranted) {
+    button.textContent = 'Notifikasi aktif';
+    button.disabled = true;
+    help.textContent = 'Notifikasi aktif. Biarkan halaman tiket tetap terbuka agar status dapat dipantau.';
+  }
+  window.setInterval(refreshTicket, 4000);
+  refreshTicket();
+})();
+</script>
+{% endblock %}

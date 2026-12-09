@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Daily Report Antrean{% endblock %}
+{% block content %}
+<style>
+.report-wrap{max-width:1180px;margin:28px auto;padding:0 18px}.report-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.report-filter{display:flex;align-items:end;gap:10px;flex-wrap:wrap;background:var(--panel,#fff);padding:16px;border:1px solid var(--line,#e5e7eb);border-radius:16px;margin:18px 0}.report-filter label{display:grid;gap:6px;font-weight:700}.report-filter input{padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px}.report-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:18px 0}.report-card{padding:16px;border:1px solid var(--line,#e5e7eb);border-radius:14px;background:var(--panel,#fff)}.report-card span{display:block;color:var(--muted,#64748b);font-size:13px}.report-card strong{display:block;font-size:28px;margin-top:5px}.report-table-wrap{overflow:auto;border:1px solid var(--line,#e5e7eb);border-radius:14px;background:var(--panel,#fff)}.report-table{width:100%;border-collapse:collapse;min-width:900px}.report-table th,.report-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line,#e5e7eb);font-size:13px}.report-table th{background:var(--soft,#f8fafc)}.report-actions{display:flex;gap:8px;flex-wrap:wrap}@media(max-width:760px){.report-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="report-wrap">
+  <div class="report-head"><div><div class="eyebrow">LAPORAN OPERASIONAL</div><h1>Daily Report Antrean</h1><p class="muted">Cari dan periksa seluruh antrean berdasarkan tanggal pelayanan.</p></div><a class="btn soft" href="{% url 'admin_dashboard' %}">← Kembali ke Dashboard</a></div>
+  <form method="get" class="report-filter"><label>Pilih tanggal pelayanan<input type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}" required></label><button class="btn primary" type="submit">Cari Tanggal</button><div class="report-actions"><a class="btn soft" href="{% url 'daily_report' %}">Hari Ini</a><a class="btn soft" href="{% url 'export_csv' %}?date={{ selected_date|date:'Y-m-d' }}">Unduh CSV tanggal ini ↓</a></div></form>
+  <h2>Rekap {{ selected_date|date:'d F Y' }}</h2>
+  <section class="report-cards">
+    <div class="report-card"><span>Total antrean</span><strong>{{ all_count }}</strong></div>
+    <div class="report-card"><span>Menunggu</span><strong>{{ waiting_count }}</strong></div>
+    <div class="report-card"><span>Dipanggil</span><strong>{{ called_count }}</strong></div>
+    <div class="report-card"><span>Selesai</span><strong>{{ done_count }}</strong></div>
+    <div class="report-card"><span>Terlewat</span><strong>{{ missed_count }}</strong></div>
+  </section>
+  <p class="muted">Dibatalkan: <b>{{ cancelled_count }}</b> · Rata-rata durasi pelayanan tiket selesai: <b>{{ average_service_minutes }} menit</b>.</p>
+  <div class="report-table-wrap"><table class="report-table"><thead><tr><th>No.</th><th>Nomor</th><th>Nama</th><th>NIM</th><th>Daftar</th><th>Mulai dilayani</th><th>Selesai</th><th>Status</th><th>Loket</th><th>Petugas</th></tr></thead><tbody>
+  {% for ticket in tickets %}<tr><td>{{ forloop.counter }}</td><td><b>{{ ticket.ticket_number }}</b></td><td>{{ ticket.visitor_name }}</td><td>{{ ticket.nim|default:'—' }}</td><td>{{ ticket.registered_at|date:'H:i:s' }}</td><td>{{ ticket.service_started_at|date:'H:i:s'|default:'—' }}</td><td>{{ ticket.completed_at|date:'H:i:s'|default:'—' }}</td><td>{{ ticket.get_status_display }}</td><td>{{ ticket.assigned_desk.name|default:'—' }}</td><td>{{ ticket.handled_by.display_name|default:'—' }}</td></tr>{% empty %}<tr><td colspan="10" style="text-align:center;padding:28px">Tidak ada data antrean pada tanggal ini.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

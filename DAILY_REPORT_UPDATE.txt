@@ -1,0 +1,12 @@
+UPDATE: DAILY REPORT + PENCARIAN TANGGAL
+
+Tambahan pada revisi ini:
+- Halaman /laporan-harian/ untuk Admin/Root.
+- Filter tanggal menggunakan date picker.
+- Rekap total antrean, menunggu, dipanggil, selesai, terlewat, dibatalkan.
+- Rata-rata durasi pelayanan dari tiket yang sudah selesai dan memiliki waktu mulai.
+- Tabel seluruh tiket pada tanggal terpilih, termasuk nama, NIM, jam, status, loket, dan petugas.
+- Tombol unduh CSV mengikuti tanggal yang dipilih.
+- Tautan Daily Report & Cari Tanggal ditambahkan pada panel pintasan dashboard Admin.
+
+Database db.sqlite3 tidak diubah oleh penambahan halaman laporan ini. Tidak ada model atau migrasi baru.

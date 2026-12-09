@@ -1,0 +1,205 @@
+{% extends 'base.html' %}
+{% block title %}Daftar Antrean{% endblock %}
+
+{% block content %}
+<div class="content-heading">
+  <div class="eyebrow">PENDAFTARAN ONLINE</div>
+  <h1>Ambil nomor antrean</h1>
+  <p class="muted">Isi data dengan benar. Tiket digital akan ditampilkan setelah pendaftaran berhasil.</p>
+</div>
+
+<div class="two-col">
+  <section class="panel">
+    <div class="panel-title"><h2>Data pengunjung</h2></div>
+
+    {% if registration_open %}
+      <form method="post" class="form-stack" id="registration-form" data-status-url="{% url 'registration_status' %}" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="qr_token" value="{{ qr_token }}">
+
+        <label>
+          Jenis pengunjung
+          <select name="category" id="category">
+            <option value="mahasiswa" {% if form_data.category == 'mahasiswa' %}selected{% endif %}>Mahasiswa</option>
+            <option value="umum" {% if form_data.category == 'umum' %}selected{% endif %}>Umum</option>
+          </select>
+        </label>
+
+        <label>
+          Nama lengkap
+          <input
+            name="visitor_name"
+            id="visitor-name"
+            maxlength="120"
+            value="{{ form_data.visitor_name }}"
+            required
+            minlength="4"
+          >
+          {% if name_error %}<small class="field-warning field-warning-error">{{ name_error }}</small>{% endif %}
+          {% if form_error %}<small class="field-warning field-warning-error">{{ form_error }}</small>{% endif %}
+        </label>
+
+        <label id="nim-field">
+          NIM (13 digit)
+          <input
+            name="nim"
+            id="nim"
+            maxlength="13"
+            inputmode="numeric"
+            autocomplete="off"
+            value="{{ form_data.nim }}"
+          >
+          <div
+            id="nim-active-warning"
+            class="field-warning field-warning-active"
+            role="alert"
+            {% if nim_error_kind != 'active' %}hidden{% endif %}
+          >
+            <strong>Anda masih memiliki antrean aktif.</strong>
+            <p>{{ nim_error }}</p>
+            <a href="{% url 'ticket_lookup' %}">Cek Tiket menggunakan NIM →</a>
+          </div>
+          <small
+            id="nim-warning"
+            class="field-warning"
+            role="status"
+            aria-live="polite"
+            {% if nim_error_kind != 'format' %}hidden{% endif %}
+          >NIM harus terdiri dari 13 angka.</small>
+        </label>
+
+        <button class="btn primary full" type="submit">Ambil Nomor Antrean</button>
+      </form>
+      <div class="closed-state capacity-closed-note" id="capacity-closed-note" role="alert" aria-live="assertive" hidden>
+        <div class="closed-icon">◷</div>
+        <h3>Antrean telah mencapai batas maksimal</h3>
+        <p>Belum bisa daftar, sedang ada 50 antrean aktif. Silakan kembali lagi nanti.</p>
+        <p id="registration-reopened-after-capacity" class="registration-reopened-note" hidden>
+          Antrean sudah di bawah batas maksimal. <a href="" onclick="window.location.reload(); return false;">Muat ulang halaman</a> untuk mendaftar.
+        </p>
+      </div>
+    {% else %}
+      <div class="closed-state" id="registration-closed-state" data-status-url="{% url 'registration_status' %}">
+        <div class="closed-icon">◷</div>
+        {% if capacity_reached %}
+          <h3>Antrean telah mencapai batas maksimal</h3>
+          <p>Belum bisa daftar, sedang ada 50 antrean aktif. Silakan kembali lagi nanti.</p>
+          <p class="capacity-counter">{{ waiting_count }} dari {{ max_active_tickets }} antrean menunggu</p>
+        {% else %}
+          <h3>Pendaftaran sedang tutup</h3>
+          <p>{{ registration_reason|safe }}</p>
+          <p>Silakan kembali pada jam operasional atau hubungi petugas.</p>
+        {% endif %}
+        <p id="registration-reopened-note" class="registration-reopened-note" hidden>
+          Pendaftaran sudah dibuka kembali. <a href="" onclick="window.location.reload(); return false;">Muat ulang halaman</a> untuk mendaftar.
+        </p>
+      </div>
+    {% endif %}
+  </section>
+
+  <aside class="panel panel-soft">
+    <div class="eyebrow">SEBELUM MENDAFTAR</div>
+    <h2>Perhatikan hal berikut</h2>
+    <ul class="tip-list">
+      <li>Pastikan NIM yang dimasukkan benar dan terdiri dari 13 angka.</li>
+      <li>Satu NIM hanya dapat memiliki satu antrean aktif, meskipun nama yang dimasukkan berbeda.</li>
+      <li>Setelah mendaftar, tiket dapat dibuka kembali melalui menu Cek Tiket.</li>
+      <li>Jika lupa nomor antrean, cari tiket menggunakan NIM dan nama lengkap.</li>
+      <li>Website tetap dapat dibuka dari perangkat yang sama maupun perangkat lain.</li>
+    </ul>
+    <div class="help-box">Sudah pernah mendaftar? <a href="{% url 'ticket_lookup' %}">Cari tiket di sini.</a></div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const form = document.getElementById('registration-form');
+  const closedState = document.getElementById('registration-closed-state');
+  const capacityNote = document.getElementById('capacity-closed-note');
+  const statusUrl = form?.dataset.statusUrl || closedState?.dataset.statusUrl;
+
+  // Validasi input hanya diperlukan ketika formulir sedang ditampilkan.
+  if (form) {
+    const category = document.getElementById('category');
+    const visitorName = document.getElementById('visitor-name');
+    const nimField = document.getElementById('nim-field');
+    const nim = document.getElementById('nim');
+    const warning = document.getElementById('nim-warning');
+    const activeWarning = document.getElementById('nim-active-warning');
+
+    if (category && nimField && nim) {
+      const validNim = () => /^\d{13}$/.test(nim.value.trim());
+
+      function updateNimField() {
+        const isStudent = category.value === 'mahasiswa';
+        nimField.hidden = !isStudent;
+        nim.required = isStudent;
+        if (!isStudent) {
+          if (warning) warning.hidden = true;
+          if (activeWarning) activeWarning.hidden = true;
+        }
+      }
+
+      function updateWarning(showForEmpty = false) {
+        if (category.value !== 'mahasiswa') {
+          if (warning) warning.hidden = true;
+          if (activeWarning) activeWarning.hidden = true;
+          return true;
+        }
+        const value = nim.value.trim();
+        const isValid = validNim();
+        if (warning) {
+          warning.hidden = isValid || (!showForEmpty && value.length === 0);
+          warning.textContent = 'NIM harus terdiri dari 13 angka.';
+        }
+        return isValid;
+      }
+
+      nim.addEventListener('input', () => {
+        if (activeWarning) activeWarning.hidden = true;
+        updateWarning(false);
+      });
+      nim.addEventListener('blur', () => updateWarning(false));
+      category.addEventListener('change', updateNimField);
+      form.addEventListener('submit', (event) => {
+        if (visitorName && visitorName.value.trim().length < 4) { event.preventDefault(); alert('Nama minimal 4 karakter.'); visitorName.focus(); return; }
+        if (category.value === 'mahasiswa' && !updateWarning(true)) {
+          event.preventDefault();
+          nim.focus();
+        }
+      });
+      updateNimField();
+      if (warning && nim.value.trim()) updateWarning(false);
+    }
+  }
+
+  // Tutup form terbuka saat antrean menunggu mencapai 50, dan beri tahu saat kapasitas tersedia lagi.
+  const reopenedAfterCapacity = document.getElementById('registration-reopened-after-capacity');
+  const reopenedFromSchedule = document.getElementById('registration-reopened-note');
+  async function checkRegistrationStatus() {
+    if (!statusUrl) return;
+    try {
+      const response = await fetch(statusUrl, { cache: 'no-store' });
+      if (!response.ok) return;
+      const status = await response.json();
+      if (status.capacity_reached && form) {
+        form.hidden = true;
+        if (capacityNote) capacityNote.hidden = false;
+        if (reopenedAfterCapacity) reopenedAfterCapacity.hidden = true;
+      } else if (form?.hidden && status.is_open && reopenedAfterCapacity) {
+        reopenedAfterCapacity.hidden = false;
+      }
+      if (closedState && status.is_open && reopenedFromSchedule) {
+        reopenedFromSchedule.hidden = false;
+      }
+    } catch (error) {
+      console.warn('Status pendaftaran belum dapat diperbarui:', error);
+    }
+  }
+  checkRegistrationStatus();
+  window.setInterval(checkRegistrationStatus, 3000);
+})();
+</script>
+{% endblock %}

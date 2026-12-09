@@ -1,0 +1,310 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Cek Tiket dan Riwayat Antrean{% endblock %}
+
+{% block content %}
+
+<div class="content-heading">
+    <div class="eyebrow">PENCARIAN TIKET</div>
+    <h1>Cek Tiket &amp; Riwayat Antrean</h1>
+    <p class="muted">
+        Masukkan data yang digunakan saat mendaftar untuk melihat tiket dan riwayat antrean.
+    </p>
+</div>
+
+<section class="panel lookup-single-panel">
+
+    <div class="panel-title">
+        <div>
+            <div class="eyebrow">CEK TIKET</div>
+            <h2>Data pengunjung</h2>
+        </div>
+    </div>
+
+    <form method="post" class="form-stack lookup-form" id="ticket-lookup-form">
+
+        {% csrf_token %}
+
+        <!-- JENIS PENGUNJUNG -->
+        <label>
+            Jenis pengunjung
+
+            <select name="search_type" id="search-type">
+                <option value="mahasiswa"
+                    {% if search_type == 'mahasiswa' %}selected{% endif %}>
+                    Mahasiswa
+                </option>
+
+                <option value="umum"
+                    {% if search_type == 'umum' %}selected{% endif %}>
+                    Umum
+                </option>
+            </select>
+        </label>
+
+        <!-- FIELD NIM MAHASISWA -->
+        <label id="lookup-nim-field"
+               {% if search_type != 'mahasiswa' %}hidden{% endif %}>
+
+            NIM (13 digit)
+
+            <input
+                type="text"
+                name="nim"
+                id="lookup-nim"
+                maxlength="13"
+                inputmode="numeric"
+                pattern="[0-9]{13}"
+                value="{{ searched_nim }}"
+                placeholder="Harap masukkan NIM dengan benar"
+                autocomplete="off"
+            >
+
+            <small class="muted">
+                Masukkan NIM yang sama dengan saat pendaftaran.
+            </small>
+
+        </label>
+
+        <!-- FIELD NAMA PENGUNJUNG UMUM -->
+        <label id="lookup-name-field"
+               {% if search_type != 'umum' %}hidden{% endif %}>
+
+            Nama pengunjung
+
+            <input
+                type="text"
+                name="visitor_name"
+                id="lookup-name"
+                value="{{ searched_name|default:'' }}"
+                placeholder="Masukkan nama saat mendaftar"
+                autocomplete="off"
+            >
+
+            <small class="muted">
+                Masukkan nama yang sama dengan saat pendaftaran.
+            </small>
+
+        </label>
+
+        <!-- TOMBOL PENCARIAN -->
+        <button
+            class="btn primary full"
+            id="lookup-submit"
+            type="submit">
+            Cari Tiket
+        </button>
+
+    </form>
+
+    <!-- INFORMASI PENCARIAN -->
+    <div class="help-box lookup-help" id="lookup-help">
+        Pilih jenis pengunjung untuk mulai mencari tiket.
+    </div>
+
+</section>
+
+
+<!-- HASIL PENCARIAN -->
+{% if search_results %}
+
+<section class="panel section-panel lookup-results">
+
+    <div class="panel-title">
+        <div>
+            <div class="eyebrow">HASIL PENCARIAN</div>
+            <h2>Riwayat antrean ditemukan</h2>
+        </div>
+
+        <span class="count-badge">
+            {{ search_results|length }}
+        </span>
+    </div>
+
+    <p class="muted tiny">
+        Hasil ditampilkan dari pendaftaran terbaru.
+        Pilih salah satu tiket untuk melihat detailnya.
+    </p>
+
+    <div class="table-wrap">
+
+        <table class="data-table">
+
+            <thead>
+                <tr>
+                    <th>Nomor</th>
+                    <th>Tanggal</th>
+                    <th>Nama</th>
+                    <th>Status</th>
+                    <th>Loket</th>
+                    <th></th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for ticket in search_results %}
+
+                <tr>
+                    <td>
+                        <b class="purple-text">
+                            {{ ticket.ticket_number }}
+                        </b>
+                    </td>
+
+                    <td>
+                        {{ ticket.service_date|date:'d M Y' }}
+                    </td>
+
+                    <td>
+                        {{ ticket.visitor_name }}
+                    </td>
+
+                    <td>
+                        {{ ticket.get_status_display }}
+                    </td>
+
+                    <td>
+                        {{ ticket.assigned_desk|default:'—' }}
+                    </td>
+
+                    <td>
+                        <a class="small-link"
+                           href="{% url 'ticket_detail' ticket.public_token %}">
+                            Lihat tiket →
+                        </a>
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    {% if search_results|length == 50 %}
+    <p class="muted tiny">
+        Ditampilkan maksimal 50 hasil terbaru.
+    </p>
+    {% endif %}
+
+</section>
+
+{% endif %}
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const form = document.getElementById('ticket-lookup-form');
+
+    const type = document.getElementById('search-type');
+
+    const nimField = document.getElementById('lookup-nim-field');
+    const nim = document.getElementById('lookup-nim');
+
+    const nameField = document.getElementById('lookup-name-field');
+    const name = document.getElementById('lookup-name');
+
+    const submit = document.getElementById('lookup-submit');
+    const help = document.getElementById('lookup-help');
+
+    if (!form || !type || !nimField || !nim ||
+        !nameField || !name || !submit || !help) {
+        console.error('Elemen form cek tiket tidak ditemukan.');
+        return;
+    }
+
+    // MENGUBAH FORM BERDASARKAN JENIS PENGUNJUNG
+    function updateSearchMode() {
+
+        const isStudent = type.value === 'mahasiswa';
+
+        // Tampilkan dan sembunyikan field
+        nimField.hidden = !isStudent;
+        nameField.hidden = isStudent;
+
+        // Atur validasi
+        nim.required = isStudent;
+        name.required = !isStudent;
+
+        // Nonaktifkan field yang tidak digunakan
+        nim.disabled = !isStudent;
+        name.disabled = isStudent;
+
+        // Ubah tombol
+        submit.textContent = isStudent
+            ? 'Cari Tiket Mahasiswa'
+            : 'Cari Tiket Umum';
+
+        // Ubah informasi bantuan
+        help.textContent = isStudent
+            ? 'Mahasiswa cukup memasukkan NIM. Semua tiket yang tercatat dengan NIM tersebut akan ditampilkan.'
+            : 'Pengunjung umum cukup memasukkan nama yang digunakan saat mendaftar. Jika nama sama digunakan beberapa kali, semua hasil yang cocok akan ditampilkan.';
+
+        // Bersihkan pesan validasi sebelumnya
+        nim.setCustomValidity('');
+        name.setCustomValidity('');
+    }
+
+    // JALANKAN SAAT DROPDOWN BERUBAH
+    type.addEventListener('change', updateSearchMode);
+
+    // VALIDASI SEBELUM FORM DIKIRIM
+    form.addEventListener('submit', function (event) {
+
+        nim.setCustomValidity('');
+        name.setCustomValidity('');
+
+        if (type.value === 'mahasiswa') {
+
+            if (!/^\d{13}$/.test(nim.value.trim())) {
+
+                event.preventDefault();
+
+                nim.setCustomValidity(
+                    'NIM harus terdiri dari 13 angka.'
+                );
+
+                nim.reportValidity();
+            }
+
+        } else if (type.value === 'umum') {
+
+            if (!name.value.trim()) {
+
+                event.preventDefault();
+
+                name.setCustomValidity(
+                    'Masukkan nama yang digunakan saat mendaftar.'
+                );
+
+                name.reportValidity();
+            }
+        }
+
+    });
+
+    // BERSIHKAN VALIDASI KETIKA PENGGUNA MENGETIK
+    nim.addEventListener('input', function () {
+        nim.setCustomValidity('');
+    });
+
+    name.addEventListener('input', function () {
+        name.setCustomValidity('');
+    });
+
+    // PENTING: JALANKAN SAAT HALAMAN PERTAMA KALI DIBUKA
+    updateSearchMode();
+
+});
+</script>
+
+{% endblock %}

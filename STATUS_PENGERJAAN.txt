@@ -1,0 +1,36 @@
+STATUS REVISI ANTREAN KEUANGAN UMKT
+
+SUMBER
+- Project berasal dari antrean-keuangan-git2(1).zip.
+- File db.sqlite3 disalin apa adanya dari ZIP sumber; tidak dimodifikasi dan tidak di-reset.
+
+SUDAH DITERAPKAN PADA SOURCE INI
+1. Memperbaiki typo os.enzviron menjadi os.environ pada konfigurasi PostgreSQL.
+2. Database SQLite memakai BASE_DIR/db.sqlite3 untuk lokal dan /home/data/db.sqlite3 saat WEBSITE_SITE_NAME tersedia; dapat dioverride dengan SQLITE_PATH.
+3. Menambahkan pengaturan proxy HTTPS dan secure cookies untuk Azure.
+4. URL pendaftaran menjadi /sy311lt28mv33cl16/.
+5. Menghapus tautan Daftar Antrean dan Cek Tiket dari navbar; Cek Tiket tersedia dari Beranda.
+6. Menghapus tombol Daftar Antrean dari Beranda.
+7. Pendaftaran wajib memakai token QR bertanda tangan untuk tanggal WITA saat ini; token hari sebelumnya ditolak.
+8. Token QR hanya dapat digunakan mulai pukul 08.00 WITA.
+9. Nama minimal 4 karakter; nilai form dipertahankan saat validasi gagal.
+10. Tombol Lewati & Panggil Selanjutnya memberi status TERLEWAT dan memanggil antrean berikutnya.
+11. Tombol Skip Antrean lama tetap mengembalikan tiket ke antrean setelah 3 nomor.
+12. NIM ditambahkan ke metadata daftar tunggu dashboard.
+13. Nama/foto petugas pada TV disembunyikan ketika loket tidak berstatus Buka.
+14. TV menampilkan teks pengumuman bersama PDF bila keduanya ada; teks saja dan PDF saja juga didukung.
+15. QR TV diperbarui berkala agar TV yang dibiarkan menyala semalaman mengambil token tanggal baru.
+16. Jadwal TV dibuat lebih ringkas, kolom jam di kanan, jam tebal, dan istirahat 12.00 - 14.00.
+
+BELUM SELESAI / BELUM DIVERIFIKASI
+- Fitur riwayat antrean berdasarkan tanggal dan ekspor CSV per tanggal.
+- Laporan produktivitas terperinci dan log sesi/perpindahan loket.
+- Edit/pemulihan status tiket Terlewat dari daftar riwayat.
+- Perombakan tombol sesuai seluruh susunan final di dashboard Admin dan Petugas; perlu pemeriksaan kedua dashboard.
+- TTS alternatif server-side/HTML5 audio untuk kompatibilitas TCL TV Bro. Source masih memakai speechSynthesis browser.
+- Pengumuman TV perlu uji tampilan PDF dan teks di perangkat TV.
+- Seluruh alur perlu diuji dengan Django terpasang, termasuk migrasi dan uji browser localhost.
+
+CATATAN KEAMANAN
+- QR harian yang dapat digunakan mulai 08.00 WITA masih dapat difoto/dibagikan setelah pukul 08.00. Token harian mencegah pemakaian QR hari sebelumnya, tetapi bukan bukti bahwa pemindai berada di kampus.
+- Jangan deploy ke Azure sebelum seluruh uji localhost dan pemeriksaan database selesai.
