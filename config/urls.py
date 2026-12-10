@@ -4,6 +4,7 @@ from django.conf.urls.static import static
 from accounts import views as account_views
 from queues import views as queue_views
 
+
 urlpatterns = [
     path('', queue_views.home, name='home'),
     path('login/', account_views.login_view, name='login'),
@@ -33,9 +34,11 @@ urlpatterns = [
     path('petugas/lewati-selanjutnya/', queue_views.skip_and_call_next, name='skip_and_call_next'),
     path('display/', queue_views.display, name='display'),
     path('display/data/', queue_views.display_data, name='display_data'),
+    path('display/pengumuman/<int:pk>/pdf/', queue_views.announcement_pdf, name='announcement_pdf'),
     path('display/qr.png', queue_views.display_qr, name='display_qr'),
     path('laporan-harian/', queue_views.daily_report, name='daily_report'),
     path('laporan.csv', queue_views.export_csv, name='export_csv'),
 ]
+
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

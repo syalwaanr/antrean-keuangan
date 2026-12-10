@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models import Count, F
-from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse, FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -101,8 +101,8 @@ def valid_daily_qr_token(token):
 
 
 def qr_registration_is_active():
-    now = timezone.localtime()
-    return now.time().replace(tzinfo=None) >= time(8, 0)
+    is_open, reason = registration_open()
+    return is_open
 
 
 def register(request):
@@ -655,7 +655,7 @@ def display_data(request):
     waiting_qs = waiting_queue_queryset(today.filter(status=Ticket.WAITING))
     waiting_count = waiting_qs.count()
     waiting = list(waiting_qs.values_list('ticket_number', flat=True)[:8])
-    announcement = Announcement.objects.filter(is_active=True).first()
+    announcement = Announcement.objects.filter(is_active=True).order_by('-created_at', '-id').first()
     response = JsonResponse({
         'desks': payload,
         'waiting': waiting,
@@ -664,11 +664,33 @@ def display_data(request):
         'announcement': {
             'title': announcement.title,
             'body': announcement.body,
-            'pdf_url': request.build_absolute_uri(announcement.pdf_file.url) if announcement and announcement.pdf_file else None,
+            'pdf_url': request.build_absolute_uri(reverse('announcement_pdf', args=[announcement.pk])) if announcement and announcement.pdf_file else None,
         } if announcement else None,
     })
     response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     return response
+
+@require_GET
+def announcement_pdf(request, pk):
+    announcement = get_object_or_404(
+        Announcement,
+        pk=pk,
+        is_active=True
+    )
+
+    if not announcement.pdf_file:
+        return HttpResponse('PDF tidak ditemukan.', status=404)
+
+    try:
+        response = FileResponse(
+            announcement.pdf_file.open('rb'),
+            content_type='application/pdf'
+        )
+        response['Content-Disposition'] = 'inline; filename="pengumuman.pdf"'
+        response['Cache-Control'] = 'no-store'
+        return response
+    except (FileNotFoundError, OSError):
+        return HttpResponse('File PDF tidak tersedia.', status=404)
 
 @require_GET
 def display_qr(request):
