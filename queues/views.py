@@ -52,7 +52,7 @@ def registration_open():
     active_count = active_ticket_count()
     if active_count >= MAX_ACTIVE_TICKETS:
         return False, (
-            'Belum bisa daftar, sedang ada 50 antrean aktif. Silakan kembali lagi nanti.'
+            'Antrean penuh. Maksimal 50 antrean aktif untuk hari ini. Silakan kembali lagi nanti.'
         )
 
     control = ServiceControl.current()
@@ -108,10 +108,15 @@ def qr_registration_is_active():
 def register(request):
     ensure_desks()
     token = request.GET.get('token') or request.POST.get('qr_token')
-    if not valid_daily_qr_token(token) or not qr_registration_is_active():
+
+    # QR tidak valid/kedaluwarsa tetap diarahkan ke halaman wajib scan QR.
+    # Jam tutup dan antrean penuh bukan masalah QR: tampilkan halaman
+    # pendaftaran dengan status yang sesuai agar alasannya jelas.
+    if not valid_daily_qr_token(token):
         return render(request, 'queues/registration_qr_required.html', {
-            'before_open': not qr_registration_is_active(),
+            'before_open': False,
         }, status=403)
+
     open_now, reason = registration_open()
 
     # Keep submitted values in the form if server-side validation fails.
@@ -128,68 +133,66 @@ def register(request):
     if request.method == 'POST':
         open_now, reason = registration_open()
         if not open_now:
-            messages.error(request, reason)
-            return redirect('register')
-
-        form_data = {
-            'category': request.POST.get('category', Ticket.STUDENT),
-            'visitor_name': request.POST.get('visitor_name', '').strip()[:120],
-            'nim': request.POST.get('nim', '').strip(),
-        }
-        name = form_data['visitor_name']
-        category = form_data['category']
-        nim = form_data['nim']
-
-        if not name:
-            name_error = 'Nama lengkap wajib diisi.'
-        elif len(name) < 4:
-            name_error = 'Nama minimal 4 karakter.'
-        elif category not in (Ticket.STUDENT, Ticket.GENERAL):
-            form_error = 'Jenis pengunjung tidak valid.'
-        elif category == Ticket.STUDENT and not re.fullmatch(r'\d{13}', nim):
-            nim_error = 'NIM harus terdiri dari 13 angka.'
-            nim_error_kind = 'format'
-        elif category == Ticket.STUDENT and Ticket.objects.filter(
-            service_date=timezone.localdate(),
-            nim=nim,
-            status__in=[Ticket.WAITING, Ticket.CALLED],
-        ).exists():
-            nim_error = 'NIM ini sudah memiliki antrean aktif. Mengganti nama tidak membuat antrean baru. Silakan cek tiket menggunakan NIM ini.'
-            nim_error_kind = 'active'
+            # Jangan redirect tanpa token QR. Pertahankan halaman dan tampilkan
+            # status tutup/penuh langsung di form.
+            pass
         else:
-            try:
-                with transaction.atomic():
-                    today = timezone.localdate()
-                    counter, _ = DailyCounter.objects.select_for_update().get_or_create(date=today)
-                    # Recheck inside the transaction so concurrent submissions are less
-                    # likely to push the active queue beyond the configured limit.
-                    if active_ticket_count() >= MAX_ACTIVE_TICKETS:
-                        raise QueueCapacityReached
-                    counter.last_number += 1
-                    counter.save(update_fields=['last_number'])
-                    prefix = 'A' if category == Ticket.STUDENT else 'B'
-                    ticket = Ticket.objects.create(
-                        service_date=today,
-                        daily_number=counter.last_number,
-                        ticket_number=f'{prefix}{counter.last_number:03d}',
-                        category=category,
-                        visitor_name=name,
-                        nim=nim if category == Ticket.STUDENT else None,
-                    )
-                return redirect('ticket_detail', token=ticket.public_token)
-            except QueueCapacityReached:
-                messages.error(
-                    request,
-                    'Belum bisa daftar, sedang ada 50 antrean aktif. Silakan kembali lagi nanti.'
-                )
-                return redirect('register')
-            except IntegrityError:
-                # A simultaneous request may have created an active ticket for this NIM.
-                if category == Ticket.STUDENT:
-                    nim_error = 'NIM ini sudah memiliki antrean aktif. Mengganti nama tidak membuat antrean baru. Silakan cek tiket menggunakan NIM ini.'
-                    nim_error_kind = 'active'
-                else:
-                    form_error = 'Pendaftaran tidak berhasil. Periksa kembali data Anda.'
+            form_data = {
+                'category': request.POST.get('category', Ticket.STUDENT),
+                'visitor_name': request.POST.get('visitor_name', '').strip()[:120],
+                'nim': request.POST.get('nim', '').strip(),
+            }
+            name = form_data['visitor_name']
+            category = form_data['category']
+            nim = form_data['nim']
+
+            if not name:
+                name_error = 'Nama lengkap wajib diisi.'
+            elif len(name) < 4:
+                name_error = 'Nama minimal 4 karakter.'
+            elif category not in (Ticket.STUDENT, Ticket.GENERAL):
+                form_error = 'Jenis pengunjung tidak valid.'
+            elif category == Ticket.STUDENT and not re.fullmatch(r'\d{13}', nim):
+                nim_error = 'NIM harus terdiri dari 13 angka.'
+                nim_error_kind = 'format'
+            elif category == Ticket.STUDENT and Ticket.objects.filter(
+                service_date=timezone.localdate(),
+                nim=nim,
+                status__in=[Ticket.WAITING, Ticket.CALLED],
+            ).exists():
+                nim_error = 'NIM ini sudah memiliki antrean aktif. Mengganti nama tidak membuat antrean baru. Silakan cek tiket menggunakan NIM ini.'
+                nim_error_kind = 'active'
+            else:
+                try:
+                    with transaction.atomic():
+                        today = timezone.localdate()
+                        counter, _ = DailyCounter.objects.select_for_update().get_or_create(date=today)
+                        # Recheck inside the transaction so concurrent submissions are less
+                        # likely to push the active queue beyond the configured limit.
+                        if active_ticket_count() >= MAX_ACTIVE_TICKETS:
+                            raise QueueCapacityReached
+                        counter.last_number += 1
+                        counter.save(update_fields=['last_number'])
+                        prefix = 'A' if category == Ticket.STUDENT else 'B'
+                        ticket = Ticket.objects.create(
+                            service_date=today,
+                            daily_number=counter.last_number,
+                            ticket_number=f'{prefix}{counter.last_number:03d}',
+                            category=category,
+                            visitor_name=name,
+                            nim=nim if category == Ticket.STUDENT else None,
+                        )
+                    return redirect('ticket_detail', token=ticket.public_token)
+                except QueueCapacityReached:
+                    open_now = False
+                    reason = 'Antrean penuh. Maksimal 50 antrean aktif untuk hari ini.'
+                except IntegrityError:
+                    # A simultaneous request may have created an active ticket for this NIM.
+                    if category == Ticket.STUDENT:
+                        nim_error = 'NIM ini sudah memiliki antrean aktif. Mengganti nama tidak membuat antrean baru. Silakan cek tiket menggunakan NIM ini.'
+                        nim_error_kind = 'active'
+                    else:
+                        form_error = 'Pendaftaran tidak berhasil. Periksa kembali data Anda.'
 
     waiting_count = active_ticket_count()
     return render(request, 'queues/register.html', {
@@ -624,17 +627,13 @@ def display_data(request):
         display_staff = None
         if desk.status == Desk.OPEN:
             display_staff = (current.handled_by if current and current.handled_by else None) or desk.active_operator or User.objects.filter(role=User.STAFF, assigned_desk=desk.number, is_active=True).first()
-        photo_url = None
-        if display_staff and display_staff.profile_photo:
-            photo_url = request.build_absolute_uri(display_staff.profile_photo.url)
         staff_name = display_staff.display_name if display_staff and display_staff.show_name_on_display else None
         last_called_at = timezone.localtime(current.last_called_at).isoformat() if current and current.last_called_at else None
         payload.append({'number': desk.number, 'name': desk.name, 'status': desk.get_status_display(), 'status_code': desk.status,
                         'ticket': current.ticket_number if current else None,
                         'call_count': current.call_count if current else 0,
                         'last_called_at': last_called_at,
-                        'staff': staff_name,
-                        'photo': photo_url})
+                        'staff': staff_name})
     # Pengumuman selalu mengikuti panggilan paling baru dari loket mana pun.
     # Panggilan tetap ditampilkan meskipun tiketnya sudah selesai dilayani.
     latest_call_ticket = Ticket.objects.filter(
